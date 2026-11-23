@@ -8,19 +8,34 @@ import numpy as np
 from olobrain.domain.model import AnatomySystem, BrainPartId, BrainSnapshot, anatomy_system_for
 
 
+_CUTAWAY_VIEWS = {
+    True: ("cutaway-right-near", "cutaway-left-far"),
+    False: ("cutaway-left-near", "cutaway-right-far"),
+}
+
+
 def visible_mesh(mesh, snapshot: BrainSnapshot) -> bool:
     """Choose a paired exterior/interior surface without changing its anatomical coordinates."""
-    if anatomy_system_for(mesh.part_id) not in snapshot.visible_systems:
+    system = anatomy_system_for(mesh.part_id)
+    if system not in snapshot.visible_systems:
         return False
-    if mesh.view == "interior" and not snapshot.interior_view:
+    exploded = snapshot.explosion > 0.035
+    interior = snapshot.interior_view and not exploded
+    if mesh.view.startswith("cutaway-"):
+        selected_views = _CUTAWAY_VIEWS[math.sin(snapshot.rotation_y) >= 0.0]
+        if not interior or mesh.view not in selected_views:
+            return False
+    if mesh.view == "interior" and not interior:
         return False
-    if mesh.view == "exterior" and snapshot.interior_view:
+    if mesh.view == "exterior" and interior:
         return False
+    if interior and system == AnatomySystem.CEREBROVASCULAR_CIRCULATION:
+        return snapshot.flow_enabled or snapshot.selected_part == mesh.part_id
     return (
         mesh.default_visible
-        or snapshot.interior_view
-        or snapshot.explosion > 0.035
+        or exploded
         or snapshot.selected_part == mesh.part_id
+        or (snapshot.flow_enabled and system == AnatomySystem.CEREBROVASCULAR_CIRCULATION)
     )
 
 

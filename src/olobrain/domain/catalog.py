@@ -1,11 +1,7 @@
-"""Complete neurosurgical and neurophysiological catalog of 139 brain structures.
+"""OloBrain's educational catalog of 139 entries.
 
-Grounded in peer-reviewed Q1/Q2 literature and microsurgical atlases:
-- Glasser MF et al. (2016) "A multi-modal parcellation of human cerebral cortex", Nature 536:171-178.
-- Hickok G & Poeppel D (2007/2012) "The cortical organization of speech processing", Nature Reviews Neuroscience 8:393-402.
-- Rhoton AL Jr. (2002/2023) "Rhoton's Cranial Anatomy and Surgical Approaches", Neurosurgery / Congress of Neurological Surgeons.
-- Buzsáki G & Draguhn A (2004) "Neuronal oscillations in cortical networks", Science 304:1926-1929.
-- StatPearls [Internet], Treasure Island (FL): StatPearls Publishing; NCBI Bookshelf (NBK537247, NBK535423, NBK549894, NBK537141, NBK544297).
+See docs/scientific-basis.md for the reviewed claims and the scope of validation.
+Legacy clinical metrics are kept as catalog data pending item-by-item review.
 """
 
 from __future__ import annotations
@@ -733,12 +729,12 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Area posterior gyri temporalis superioris sinistri (BA 22p)",
             C.ELOQUENT_CORTEX,
             "Región posterosuperior del giro temporal superior izquierdo que incluye el planum temporale en la superficie supratemporal.",
-            "Decodifica los sonidos del habla en representaciones fonológicas léxicas para la comprensión del lenguaje hablado y escrito, enviando proyecciones tanto a la red semántica ventral como al circuito articulatorio dorsal.",
+            "Participa en redes del habla. Estudios en humanos distinguen respuestas a la retroalimentación auditiva de una subregión temporal posterior izquierda que participa en la preparación de palabras antes de hablar.",
             "Tercio posterior del giro temporal superior izquierdo, detrás de los giros transversos de Heschl.",
             (
                 _m("ASIMETRÍA ANATÓMICA", "Planum temporale izq. > der.", "Geschwind & Levitsky (Science, 1968)"),
                 _m("IRRIGACIÓN VASCULAR", "División inferior de ACM izquierda", "Arteria temporal posterior (M4)"),
-                _m("SÍNDROME LESIONAL", "Afasia receptiva de Wernicke", "Habla fluida parafásica (jergafasia) sin comprensión"),
+                _m("PRODUCCIÓN DEL HABLA", "Actividad previa a la articulación en una subregión temporal posterior", "Silva et al., Science (2026), PMID 43056455"),
             ),
         ),
         _p(
@@ -1733,7 +1729,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Arteria communicans anterior",
             C.CEREBROVASCULAR,
             "Puente arterial anastomótico corto en la línea media que conecta ambas arterias cerebrales anteriores (entre segmentos A1 y A2) delante de la lámina terminal.",
-            "Garantiza el flujo colateral interhemisférico anterior del Polígono de Willis en caso de estenosis carotídea unilateral y emite arterias perforantes subcallosas e hipotalámicas vitales para el fórnix y quiasma.",
+            "Puede ofrecer una vía colateral entre ambas circulaciones anteriores. La anatomía de sus segmentos y el gradiente de presión condicionan cuánto flujo puede pasar.",
             "Cisterna de la lámina terminal, superior al quiasma óptico e inferior a la rodilla del cuerpo calloso.",
             (
                 _m("IMPORTANCIA NEUROQUIRÚRGICA", "Sitio N°1 de aneurismas intracraneales (30–35%)", "Alta tasa de hemorragia subaracnoidea"),
@@ -1817,7 +1813,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Sinus sagittalis superior, Sinus rectus et Confluens sinuum",
             C.CEREBROVASCULAR,
             "Conductos venosos endoteliales avalvulados labrados entre las capas de la hoz del cerebro y la unión falco-tentorial, que confluyen en la protuberancia occipital interna.",
-            "Reciben el drenaje venoso superficial de ambos hemisferios cerebrales (venas puente corticales como Trolard) y reabsorben el líquido cefalorraquídeo a través de las granulaciones aracnoideas de Pacchioni.",
+            "El seno sagital superior recibe drenaje cortical superficial. El seno recto recibe la gran vena cerebral de Galeno y el seno sagital inferior. El esquema muestra ambos colectores hacia la confluencia.",
             "Borde superior de la hoz del cerebro (sagital superior), unión de hoz y tentorio (recto) e inión occipital (confluencia).",
             (
                 _m("VENAS PUENTE CORTICALES", "Vena anastomótica superior de Trolard y venas frontoparietales", "Su sacrificio en el tercio medio/posterior causa infarto venoso"),

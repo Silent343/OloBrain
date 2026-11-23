@@ -8,6 +8,8 @@ from dataclasses import replace
 from olobrain.domain.model import BrainPartId as I
 from olobrain.infrastructure.geometry import AnatomicalMesh, Vec3, _curve_points, _ellipsoid, _tube
 
+CorticalSeed = tuple[I, float, float, float, tuple[str, str], Vec3]
+
 
 def cortical_sulcus_field(x: float, y: float, z: float, side: float) -> tuple[float, float]:
     """Evaluate smooth, organic 3D gyral crowns and sulcal valleys at (x, y, z)."""
@@ -121,7 +123,7 @@ def _encephalic_hemisphere_point(theta: float, phi: float, side: float, inset: f
     return Vec3(side * x_mag, y, z)
 
 
-def _cortical_seeds(side: float) -> list[tuple[I, float, float, float, tuple[str, str], Vec3]]:
+def _cortical_seeds(side: float) -> list[CorticalSeed]:
     is_left = side > 0
     FRONTAL = ("#289eb4", "#e0a596")
     PARIETAL = ("#3292b8", "#dd9f90")
@@ -199,138 +201,159 @@ def build_seamless_cortical_hemisphere(
     rows: int = 84,
     cols: int = 112,
 ) -> list[AnatomicalMesh]:
-    """Generate a high-resolution, contiguous, gap-free parcellated cerebral hemisphere."""
+    """Build the full cortex and the two camera-relative cutaway surfaces."""
     seeds = _cortical_seeds(side)
-    outer_grid: list[list[Vec3]] = []
-    meta_grid: list[list[tuple[float, float, float]]] = []
+    hemisphere = "left" if side > 0 else "right"
+    outer, lateralities = _cortical_grid(side, rows, cols)
+    outer_cells = _cortical_parcels(outer, lateralities, seeds)
+    outer_normals = _cortical_normals(outer, side)
 
-    for r in range(rows + 1):
-        theta = math.pi * (0.012 + 0.976 * r / rows)
-        st = math.sin(theta)
-        row_out: list[Vec3] = []
-        row_meta: list[tuple[float, float, float]] = []
-        for c in range(cols):
-            phi = math.tau * c / cols
-            p_out = _encephalic_hemisphere_point(theta, phi, side, inset=0.0)
-            u_lat = st * math.cos(phi)
-            row_out.append(p_out)
-            row_meta.append((u_lat, p_out.y, p_out.z))
-        outer_grid.append(row_out)
-        meta_grid.append(row_meta)
-
-    cell_owner: list[list[int]] = []
-    for r in range(rows):
-        row_own: list[int] = []
-        for c in range(cols):
-            nc = (c + 1) % cols
-            u_lat = 0.25 * (
-                meta_grid[r][c][0] + meta_grid[r][nc][0] + meta_grid[r + 1][c][0] + meta_grid[r + 1][nc][0]
-            )
-            cy = 0.25 * (
-                meta_grid[r][c][1] + meta_grid[r][nc][1] + meta_grid[r + 1][c][1] + meta_grid[r + 1][nc][1]
-            )
-            cz = 0.25 * (
-                meta_grid[r][c][2] + meta_grid[r][nc][2] + meta_grid[r + 1][c][2] + meta_grid[r + 1][nc][2]
-            )
-            best_idx = 0
-            best_dist = 1e9
-            for idx, (_, su, sy, sz, _, _) in enumerate(seeds):
-                side_penalty = 0.0 if (u_lat >= -0.05) == (su >= 0.0) else 1.25
-                d = (u_lat - su) ** 2 * 0.8 + (cy - sy) ** 2 * 1.4 + (cz - sz) ** 2 * 1.2 + side_penalty
-                if d < best_dist:
-                    best_dist = d
-                    best_idx = idx
-            row_own.append(best_idx)
-        cell_owner.append(row_own)
+    # Parameterize the opening about the lateral axis so its edge is a smooth loop.
+    rim, rim_lateralities = _cortical_grid(side, 30, cols, cutaway=True)
+    rim_cells = _cortical_parcels(rim, rim_lateralities, seeds)
+    rim_normals = _cortical_normals(rim, -side)
+    edge = rim[0]
+    inner_edge = [
+        Vec3(p.x - side * 0.16, 0.10 + (p.y - 0.10) * 0.94, p.z * 0.95) for p in edge
+    ]
+    wall = [inner_edge, edge]
 
     meshes: list[AnatomicalMesh] = []
-    for seed_idx, (part_id, su, sy, sz, palette, exp_vec) in enumerate(seeds):
-        cells = [(r, c) for r in range(rows) for c in range(cols) if cell_owner[r][c] == seed_idx]
-        if not cells:
+    for (part_id, _, _, _, palette, exp_vec), full, near in zip(seeds, outer_cells, rim_cells):
+        if not full:
             continue
-        vert_map: dict[tuple[int, int], int] = {}
-        verts: list[Vec3] = []
-        faces: list[tuple[int, int, int]] = []
-
-        def get_v(r_i: int, c_i: int) -> int:
-            key = (r_i, c_i % cols)
-            if key not in vert_map:
-                vert_map[key] = len(verts)
-                verts.append(outer_grid[key[0]][key[1]])
-            return vert_map[key]
-
-        for r, c in cells:
-            nc = (c + 1) % cols
-            o00, o01, o10, o11 = get_v(r, c), get_v(r, nc), get_v(r + 1, c), get_v(r + 1, nc)
-            if side > 0:
-                faces.append((o00, o10, o01))
-                faces.append((o01, o10, o11))
-            else:
-                faces.append((o00, o01, o10))
-                faces.append((o01, o11, o10))
-
-        center = Vec3(
-            sum(v.x for v in verts) / len(verts),
-            sum(v.y for v in verts) / len(verts),
-            sum(v.z for v in verts) / len(verts),
+        verts, faces, normals = _cortical_faces(outer, full, side, outer_normals)
+        exterior = AnatomicalMesh(
+            part_id=part_id,
+            vertices=verts,
+            faces=faces,
+            analysis_color=palette[0],
+            realistic_color=palette[1],
+            explosion_vector=exp_vec,
+            view="exterior",
+            element_key=part_id.value,
+            element_name=names[part_id],
+            vertex_normals=normals,
         )
+        meshes.append(exterior)
 
-        is_lateral_cover = su > 0.25
-        if is_lateral_cover:
-            meshes.append(
-                AnatomicalMesh(
-                    part_id=part_id,
-                    vertices=tuple(verts),
-                    faces=tuple(faces),
-                    analysis_color=palette[0],
-                    realistic_color=palette[1],
-                    explosion_vector=exp_vec,
-                    tissue=True,
-                    default_visible=True,
-                    view="exterior",
-                    opacity=1.0,
-                    element_key=part_id.value,
-                    element_name=names[part_id],
-                    deformation_center=center,
-                )
-            )
-            meshes.append(
-                AnatomicalMesh(
-                    part_id=part_id,
-                    vertices=tuple(verts),
-                    faces=tuple(faces),
-                    analysis_color=palette[0],
-                    realistic_color=palette[1],
-                    explosion_vector=exp_vec,
-                    tissue=True,
-                    default_visible=True,
-                    view="interior",
-                    opacity=0.14 if side > 0 else 0.08,
-                    element_key=part_id.value,
-                    element_name=names[part_id],
-                    deformation_center=center,
-                )
-            )
-        else:
-            meshes.append(
-                AnatomicalMesh(
-                    part_id=part_id,
-                    vertices=tuple(verts),
-                    faces=tuple(faces),
-                    analysis_color=palette[0],
-                    realistic_color=palette[1],
-                    explosion_vector=exp_vec,
-                    tissue=True,
-                    default_visible=True,
-                    view="all",
-                    opacity=1.0,
-                    element_key=part_id.value,
-                    element_name=names[part_id],
-                    deformation_center=center,
-                )
-            )
+        far = [
+            (r, c) for r, c in full
+            if min(lateralities[r][c], lateralities[r][(c + 1) % cols]) >= -1e-8
+        ]
+        for role, grid, cells, winding, vertex_normals in (
+            ("near", rim, near, -side, rim_normals),
+            ("far", outer, far, side, outer_normals),
+        ):
+            view = f"cutaway-{hemisphere}-{role}"
+            if not cells:
+                meshes.append(replace(exterior, view=view, default_visible=False))
+                continue
+            verts, faces, normals = _cortical_faces(grid, cells, winding, vertex_normals)
+            instance = replace(exterior, vertices=verts, faces=faces, view=view, vertex_normals=normals)
+            if role == "far":
+                instance = replace(instance, analysis_color="#456c80", realistic_color="#996b5c")
+            meshes.append(instance)
 
+        wall_cells = [(0, c) for r, c in near if r == 0]
+        if wall_cells:
+            verts, faces, _ = _cortical_faces(wall, wall_cells, -side)
+            meshes.append(replace(
+                exterior, vertices=verts, faces=faces, vertex_normals=(), tissue=False,
+                view=f"cutaway-{hemisphere}-near", analysis_color="#91a8b8", realistic_color="#c5a789",
+            ))
     return meshes
+
+
+def _cortical_grid(
+    side: float, rows: int, cols: int, *, cutaway: bool = False,
+) -> tuple[list[list[Vec3]], list[list[float]]]:
+    points: list[list[Vec3]] = []
+    lateralities: list[list[float]] = []
+    opening_angle = math.acos(0.62)
+    for r in range(rows + 1):
+        out = []
+        lateral_row = []
+        alpha = opening_angle + (math.pi * 0.5 - opening_angle) * r / rows
+        for c in range(cols):
+            azimuth = math.tau * c / cols
+            if cutaway:
+                latitude = math.acos(math.sin(alpha) * math.cos(azimuth))
+                longitude = math.atan2(math.sin(alpha) * math.sin(azimuth), math.cos(alpha))
+                u_lat = math.cos(alpha)
+            else:
+                latitude = math.pi * (0.012 + 0.976 * r / rows)
+                longitude = azimuth
+                u_lat = math.sin(latitude) * math.cos(longitude)
+            out.append(_encephalic_hemisphere_point(latitude, longitude, side))
+            lateral_row.append(u_lat)
+        points.append(out)
+        lateralities.append(lateral_row)
+    return points, lateralities
+
+
+def _cortical_parcels(
+    grid: list[list[Vec3]], lateralities: list[list[float]], seeds: list[CorticalSeed],
+) -> list[list[tuple[int, int]]]:
+    parcels: list[list[tuple[int, int]]] = [[] for _ in seeds]
+    cols = len(grid[0])
+    for r in range(len(grid) - 1):
+        for c in range(cols):
+            nc = (c + 1) % cols
+            corners = (grid[r][c], grid[r][nc], grid[r + 1][c], grid[r + 1][nc])
+            cy = sum(p.y for p in corners) * 0.25
+            cz = sum(p.z for p in corners) * 0.25
+            u_lat = (lateralities[r][c] + lateralities[r][nc] + lateralities[r + 1][c] + lateralities[r + 1][nc]) * 0.25
+
+            def distance(index: int) -> float:
+                _, su, sy, sz, _, _ = seeds[index]
+                side_penalty = 0.0 if (u_lat >= -0.05) == (su >= 0.0) else 1.25
+                return (u_lat - su) ** 2 * 0.8 + (cy - sy) ** 2 * 1.4 + (cz - sz) ** 2 * 1.2 + side_penalty
+
+            parcels[min(range(len(seeds)), key=distance)].append((r, c))
+    return parcels
+
+
+def _cortical_normals(grid: list[list[Vec3]], winding: float) -> list[list[Vec3]]:
+    """Compute normals before splitting the cortex into selectable parcels."""
+    cols = len(grid[0])
+    return [
+        [
+            (row[(c + 1) % cols] - row[(c - 1) % cols]).cross(
+                grid[min(r + 1, len(grid) - 1)][c] - grid[max(r - 1, 0)][c]
+            ).normalized() * winding
+            for c in range(cols)
+        ]
+        for r, row in enumerate(grid)
+    ]
+
+
+def _cortical_faces(
+    grid: list[list[Vec3]],
+    cells: list[tuple[int, int]],
+    side: float,
+    normal_grid: list[list[Vec3]] | None = None,
+) -> tuple[tuple[Vec3, ...], tuple[tuple[int, int, int], ...], tuple[Vec3, ...]]:
+    cols = len(grid[0])
+    index_by_coord: dict[tuple[int, int], int] = {}
+    vertices: list[Vec3] = []
+    faces: list[tuple[int, int, int]] = []
+    normals: list[Vec3] = []
+
+    def vertex(row: int, column: int) -> int:
+        key = (row, column % cols)
+        if key not in index_by_coord:
+            index_by_coord[key] = len(vertices)
+            vertices.append(grid[key[0]][key[1]])
+            if normal_grid is not None:
+                normals.append(normal_grid[key[0]][key[1]])
+        return index_by_coord[key]
+
+    for row, col in cells:
+        a, b = vertex(row, col), vertex(row + 1, col)
+        c, d = vertex(row, col + 1), vertex(row + 1, col + 1)
+        faces.extend(((a, b, c), (c, b, d)) if side > 0 else ((a, c, b), (c, d, b)))
+    return tuple(vertices), tuple(faces), tuple(normals)
 
 
 def build_foliated_cerebellum_hemisphere(
@@ -340,27 +363,27 @@ def build_foliated_cerebellum_hemisphere(
     explosion: Vec3,
     element_name: str,
 ) -> AnatomicalMesh:
-    """Sculpt a realistic bilobed cerebellar hemisphere tucked snugly under the occipital lobe and behind the pons."""
-    rows, cols = 52, 52
+    """Sculpt a flattened hemisphere with oblique folia around the posterior fossa."""
+    rows, cols = 100, 60
     vertices: list[Vec3] = []
-    center = Vec3(side * 0.26, -0.34, -0.44)
+    center = Vec3(side * 0.21, -0.37, -0.56)
     for r in range(rows + 1):
         lat = math.pi * r / rows
         sl, cl = math.sin(lat), math.cos(lat)
         for c in range(cols):
             lon = math.tau * c / cols
             cp, sp = math.cos(lon), math.sin(lon)
-            rx, ry, rz = 0.29, 0.21, 0.27
-            pontine_notch = -0.05 * max(0.0, sp) * math.exp(-((cl) / 0.55) ** 2)
-            medial_hug = -0.04 * max(0.0, -side * cp)
-            folia_wave = math.sin(lat * 20.0)
-            folia_relief = 0.012 * (abs(folia_wave) ** 0.60) - 0.010 * math.exp(-((folia_wave / 0.24) ** 2))
-            horiz_fissure = -0.016 * math.exp(-((lat - math.pi * 0.52) / 0.08) ** 2)
-
-            rad_scale = 1.0 + folia_relief + horiz_fissure
-            vx = center.x + (rx * rad_scale + medial_hug) * sl * cp
-            vy = center.y + ry * rad_scale * cl
-            vz = center.z + (rz * rad_scale + pontine_notch) * sl * sp
+            lateral = side * cp
+            anterior = max(0.0, sp)
+            pontine_notch = 0.055 * anterior * max(0.0, -lateral) * sl
+            folia_angle = lat + 0.22 * sp * sl + 0.08 * lateral * sl
+            cleft = ((1.0 + math.cos(folia_angle * 32.0)) * 0.5) ** 5
+            primary_fissure = math.exp(-((folia_angle - 1.24) / 0.065) ** 2)
+            horizontal_fissure = math.exp(-((folia_angle - 1.73) / 0.055) ** 2)
+            relief = sl * (0.016 - 0.10 * cleft - 0.12 * primary_fissure - 0.10 * horizontal_fissure)
+            vx = center.x + (0.246 * (1.0 + relief) - 0.035 * max(0.0, -lateral)) * sl * cp
+            vy = center.y + 0.135 * (1.0 + relief) * cl + 0.048 * sp * sl
+            vz = center.z + (0.265 * (1.0 + relief) - pontine_notch) * sl * sp
             vertices.append(Vec3(vx, vy, vz))
 
     faces: list[tuple[int, int, int]] = []

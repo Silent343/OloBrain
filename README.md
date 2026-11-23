@@ -1,6 +1,6 @@
-# OloBrain — 3D Neurosurgical and Neurophysiological Workstation (139 Structures)
+# OloBrain — Interactive 3D Brain Atlas (139 Selectable Parts)
 
-**OloBrain** is an interactive 3D workstation for neuroanatomical visualization, synaptic bioelectrical simulation, white-matter tractography, and cerebrovascular hemodynamics. It follows **Domain-Driven Design (DDD)**, **Clean Architecture**, **Clean Code**, and **SOLID** principles, grounded in Q1/Q2 neurosurgical and neuroscience literature.
+**OloBrain** is an educational desktop atlas for exploring brain anatomy, selected neural pathways, and the major cerebral vessels. Use the catalog to select a part, separate the model into pieces, or open the deep view. The atlas uses procedural geometry and schematic animations for teaching. See the [scientific basis and validation scope](docs/scientific-basis.md).
 
 ## Requirements
 
@@ -105,14 +105,14 @@ olobrain/
 │       ├── main.py                         # Composition root and dependency injection
 │       ├── domain/                         # Pure domain layer (no UI/GPU dependencies)
 │       │   ├── model.py                    # Aggregate root (BrainExperience), entities, value objects
-│       │   └── catalog.py                  # Neurosurgical catalog of 139 structures
+│       │   └── catalog.py                  # Educational catalog of 139 selectable entries
 │       ├── application/                    # Use cases and ports (DIP / SRP)
 │       │   └── controller.py               # BrainController, GestureCoordinator, HandTracker protocol
 │       ├── infrastructure/                 # 3D modeling, connectome, and vision adapters
 │       │   ├── geometry.py                 # 3D mathematical primitives, Catmull-Rom splines, and meshes
 │       │   ├── sculpted_geometry.py        # Cortical folding, cerebellar folia, and dissection
 │       │   ├── brain_atlas.py              # Parametric 3D atlas of 139 regions and explosion vectors
-│       │   ├── circulation_geometry.py     # 24 action-potential routes and the Circle of Willis
+│       │   ├── circulation_geometry.py     # Schematic neural pathways and vascular flow overlays
 │       │   └── vision.py                   # Strictly private MediaPipe HandLandmarker adapter
 │       └── presentation/                   # Native Qt interface and GLSL 3.3 Core shaders
 │           ├── scene_layout.py             # Model-space transforms and layer visibility
@@ -126,7 +126,9 @@ olobrain/
     └── test_circulation_and_elements.py
 ```
 
-## Distribution of the 139 brain structures across eight clinical systems
+## The 139 atlas entries across eight groups
+
+The counts below describe OloBrain's catalog. A selectable entry can represent an individual structure, a bilateral pair, or a group of structures. Several render meshes can share one selectable entry.
 
 1. **Meninges, cisterns, and ventricular system (14 structures):** Convexity dura mater, *falx cerebri*, *tentorium cerebelli*, arachnoid/pia mater, left and right lateral ventricles, foramina of Monro, third ventricle, cerebral aqueduct, fourth ventricle, choroid plexus, foramina of Luschka/Magendie, and *septum pellucidum*.
 2. **Cerebral cortex: gyri and lobes (36 structures — 18 left and 18 right):** Superior, middle (DLPFC), and inferior frontal gyri (*pars orbitalis*), orbitofrontal cortex, paracentral lobule, frontal pole, superior parietal lobule, supramarginal gyrus, angular gyrus, precuneus, superior/middle/inferior temporal gyri, fusiform gyrus (VWFA/FFA), cuneus, lingual gyrus, lateral occipital cortex, and insular cortex of Reil.
@@ -135,22 +137,24 @@ olobrain/
 5. **Basal ganglia, thalamus, and diencephalon (18 structures):** Bilateral caudate nucleus, putamen, external globus pallidus (GPe), internal globus pallidus (GPi), subthalamic nucleus of Luys (STN), claustrum, dorsal thalamus, geniculate bodies (LGN/MGN), hypothalamus/infundibulum, epithalamus/pineal gland, and pituitary gland.
 6. **Limbic system and memory circuit (12 structures):** Bilateral hippocampus (Cornu Ammonis and dentate gyrus), amygdala, fornix, cingulate gyrus, parahippocampal gyrus/entorhinal cortex, mammillary bodies, and nucleus accumbens/septal nucleus.
 7. **Brainstem, cerebellum, and cranial nerves (13 structures):** Midbrain (tectum and tegmentum), cerebral peduncles and substantia nigra, pons, medulla oblongata and pyramids, ascending reticular activating system (ARAS), left and right cerebellar hemispheres, vermis/flocculonodular lobe, deep cerebellar nuclei (dentate), and cranial nerves I–II, III–IV–VI, V–VII–VIII (cerebellopontine angle), and IX–X–XI–XII (speech and tongue motor execution).
-8. **Cerebrovascular circulation: Circle of Willis and venous sinuses (12 structures):** Internal carotid arteries (C4–C7), anterior cerebral arteries (ACA), anterior communicating artery (AComA), middle cerebral arteries (MCA M1–M4), vertebrobasilar system (PICA/AICA/SCA), posterior cerebral arteries (PCA), superior sagittal/straight sinuses, and great vein of Galen/transverse sinuses.
+8. **Cerebrovascular circulation (12 entries):** Internal carotid arteries, anterior cerebral arteries (ACA), anterior communicating artery (AComA), middle cerebral arteries (MCA), vertebral and basilar arteries, posterior cerebral arteries (PCA) with the paired posterior communicating arteries, superior sagittal and straight sinuses, and the great cerebral vein and transverse sinuses. Individual meshes depict selected segments of the vessels and groups.
 
 ## Keyboard, mouse, and spatial-gesture controls
 
-| Neurosurgical action | Keyboard / mouse | Spatial gesture (MediaPipe) |
+| Atlas action | Keyboard / mouse | Spatial gesture (MediaPipe) |
 | :--- | :--- | :--- |
 | **Rotate the 3D brain** | Drag with the left mouse button | Moving open palm |
 | **Progressive zoom** | Mouse wheel | Two hands moving closer or farther apart |
 | **Select a structure (1–139)** | Left-click a mesh or list item | Pointing extended index finger |
 | **3D explosion view (139 parts)** | `E` key | Victory gesture (two fingers) |
 | **Move an exploded fragment** | Drag the part with the left mouse button | Pinch (thumb and index finger) |
-| **Deep subcortical dissection** | `I` key | Thumb down |
-| **Bioelectrical activity and living tissue** | `R` or `Space` | Three extended fingers |
-| **Synaptic impulses and arterial flow** | `F` key | Index finger and pinky |
+| **Open the lateral cutaway** | `I` key | Thumb down |
+| **Start or pause the teaching scenes** | `R` or `Space` | Three extended fingers |
+| **Show schematic neural and vascular pathways** | `F` key | Index finger and pinky |
 | **Spatial mode without panels** | `S` key | Extended pinky |
 | **Restore anatomical view** | `Home` key | Thumb up |
+
+The cutaway opens the hemisphere facing the camera so you can inspect the ventricles, nearby nuclei, and corpus callosum. Select a tract in the catalog to reveal it. Press `F` to add the vessels and animated pathways.
 
 ## Authorship and license
 

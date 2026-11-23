@@ -45,25 +45,34 @@ class BrainExperienceTests(unittest.TestCase):
             brain.tick(0.05)
         self.assertGreaterEqual(brain.snapshot().zoom, BrainExperience.MIN_ZOOM)
 
-    def test_realistic_mode_drives_bioelectric_activity_and_pulsation(self) -> None:
+    def test_demo_mode_drives_animation_progress(self) -> None:
         brain = BrainExperience()
         self.assertFalse(brain.snapshot().beating)
         brain.toggle_realistic_activity()
         brain.tick(0.07)
         self.assertTrue(brain.snapshot().realistic)
         self.assertTrue(brain.snapshot().beating)
-        self.assertGreater(brain.snapshot().beat_scale, 1.0)
+        self.assertGreater(brain.snapshot().cycle.progress, 0.0)
 
-    def test_neurophysiological_cycle_progresses_through_all_six_phases(self) -> None:
+    def test_teaching_loop_progresses_through_all_six_scenes(self) -> None:
         brain = BrainExperience()
         brain.toggle_realistic_activity()
         seen_phases = set()
-        for _ in range(120):
+        for _ in range(250):
             state = brain.tick(0.05)
             seen_phases.add(state.cycle.phase)
-            self.assertGreater(state.cycle.dominant_eeg_hz, 0.0)
-            self.assertGreater(state.cycle.cerebral_perfusion, 0.7)
+            self.assertGreaterEqual(state.cycle.progress, 0.0)
+            self.assertLess(state.cycle.progress, 1.0)
         self.assertEqual(set(BrainActivityPhase), seen_phases)
+
+    def test_vascular_animation_keeps_advancing_when_neural_demo_is_off(self) -> None:
+        brain = BrainExperience()
+        brain.toggle_neural_flow()
+        brain.toggle_realistic_activity()
+        before = brain.snapshot()
+        after = brain.tick(0.1)
+        self.assertEqual(before.cycle.progress, after.cycle.progress)
+        self.assertGreater(after.vascular_progress, before.vascular_progress)
 
     def test_eight_neurosurgical_systems_are_independently_visible(self) -> None:
         brain = BrainExperience()

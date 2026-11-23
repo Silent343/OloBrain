@@ -42,7 +42,7 @@ from OpenGL.GL import (
 )
 from OpenGL.GL.shaders import compileProgram, compileShader
 
-from olobrain.domain.model import BrainPartId, anatomy_system_for
+from olobrain.domain.model import BrainPartId
 from olobrain.infrastructure.circulation_geometry import build_flow_routes, circulation_visible
 from olobrain.presentation.scene_layout import placement_matrix
 
@@ -109,12 +109,12 @@ class NeuralFlowRenderer:
         for route in self.routes:
             if route.kind == "neural":
                 color = np.asarray(
-                    (0.15, 0.92, 1.0) if route.oxygenated else (0.78, 0.44, 1.0),
+                    (0.15, 0.92, 1.0),
                     dtype=np.float32,
                 )
             else:
                 color = np.asarray(
-                    (0.94, 0.16, 0.18) if route.oxygenated else (0.24, 0.56, 0.96),
+                    (0.94, 0.16, 0.18) if route.arterial else (0.24, 0.56, 0.96),
                     dtype=np.float32,
                 )
             points = route.points
@@ -183,30 +183,30 @@ class NeuralFlowRenderer:
         if state.explosion >= 0.035 or state.fragment_offsets:
             return
 
-        hovered_sys = anatomy_system_for(hovered_part) if hovered_part is not None else None
         lines, arrows, rbc_particles, spike_particles = [], [], [], []
 
         for route in self.routes:
-            if any(anatomy_system_for(part) not in state.visible_systems for part in route.parts):
-                continue
-            # Check if this route is activated by mouse hover or by global flow
-            route_matches_hover = hovered_part is not None and (
-                hovered_part in route.parts
-                or any(anatomy_system_for(p) == hovered_sys for p in route.parts)
-            )
-            if not global_flow and not route_matches_hover:
+            if not route.visible(state, hovered_part):
                 continue
 
             color, line, arrow, dim = self._cached_geometry[route.key]
             points = route.points
             lines.append(line)
-            active = True if route_matches_hover else route.active(state)
+            if not route.directed:
+                continue
+            route_matches_hover = hovered_part in route.parts
+            active = route.active(state) if global_flow else route_matches_hover
             arrows.append(arrow if active else dim)
 
             if active:
-                base_clock = state.flow_times[route.gate] if global_flow else hover_clock
+                if not global_flow:
+                    base_clock = hover_clock * 0.62
+                elif route.kind == "vascular":
+                    base_clock = state.vascular_progress
+                else:
+                    base_clock = state.cycle.progress * 7.0
                 if route.kind == "vascular":
-                    phase = (base_clock * 0.62) % 1.0
+                    phase = base_clock % 1.0
                     samples = ((phase + self._rbc_offsets) % 1.0) * 99.0
                     indices = samples.astype(np.int32)
                     weight = (samples - indices)[:, None]

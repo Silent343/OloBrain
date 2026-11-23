@@ -1,4 +1,4 @@
-"""Qt desktop composition for the hardware-accelerated OloBrain neurosurgical workstation."""
+"""Qt desktop composition for the hardware-accelerated OloBrain atlas."""
 
 from __future__ import annotations
 
@@ -195,7 +195,7 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 
 
 class QtDesktopApplication(QMainWindow):
-    """Native neurosurgical workstation shell coordinating Qt, OpenGL, and spatial hand input."""
+    """Coordinate the Qt interface, OpenGL renderer, and optional hand input."""
 
     def __init__(
         self,
@@ -211,14 +211,14 @@ class QtDesktopApplication(QMainWindow):
         self.hand = HandObservation.empty(time.monotonic())
         self.camera_status = "INICIANDO SEGUIMIENTO ESPACIAL"
         self.last_frame = time.perf_counter()
-        self.status_message = "ESTACIÓN NEUROQUIRÚRGICA 3D LISTA · 139 ESTRUCTURAS"
+        self.status_message = "ATLAS DIDÁCTICO 3D LISTO · 139 PARTES"
         self.status_until = time.monotonic() + 3.0
         self._last_ui_signature: tuple | None = None
         self._last_status_update = 0.0
         self._fullscreen = fullscreen
 
         self.setObjectName("root")
-        self.setWindowTitle("OloBrain · Estación Neuroquirúrgica y Conectoma 3D (139 Estructuras)")
+        self.setWindowTitle("OloBrain · Atlas didáctico 3D (139 partes)")
         self.setMinimumSize(1160, 720)
         self.resize(1540, 920)
         self.setStyleSheet(STYLE_SHEET)
@@ -285,15 +285,15 @@ class QtDesktopApplication(QMainWindow):
         brand_box.setSpacing(0)
         brand = QLabel("OLOBRAIN")
         brand.setObjectName("brand")
-        subtitle = QLabel("ATLAS NEUROQUIRÚRGICO · 139 ESTRUCTURAS · CONECTOMA BIOELÉCTRICO")
+        subtitle = QLabel("ATLAS DIDÁCTICO 3D · 139 PARTES")
         subtitle.setObjectName("eyebrow")
         brand_box.addWidget(brand)
         brand_box.addWidget(subtitle)
         header_layout.addLayout(brand_box)
 
-        self.flow_button = QPushButton("CONDUCCIÓN Y FLUJO · F")
+        self.flow_button = QPushButton("VÍAS Y CIRCULACIÓN · F")
         self.flow_button.setCheckable(True)
-        self.flow_button.setToolTip("Impulsos sinápticos (Na+/K+) y Polígono de Willis · índice y meñique")
+        self.flow_button.setToolTip("Vías neuronales y vasos esquemáticos · índice y meñique")
         self.flow_button.clicked.connect(self._toggle_flow)
         header_layout.addWidget(self.flow_button)
         header_layout.addStretch(1)
@@ -352,7 +352,7 @@ class QtDesktopApplication(QMainWindow):
         layout.setSpacing(6)
         title = QLabel("ATLAS CEREBRAL (139)")
         title.setObjectName("section")
-        caption = QLabel("PARCELACIÓN NEUROQUIRÚRGICA")
+        caption = QLabel("CATÁLOGO ANATÓMICO")
         caption.setObjectName("eyebrow")
         layout.addWidget(title)
         layout.addWidget(caption)
@@ -403,7 +403,7 @@ class QtDesktopApplication(QMainWindow):
                 "ÍNDICE  SELECCIONAR\n"
                 "VICTORIA (E)  ESPARCIR 139 PARTES\n"
                 "PINZA  MOVER ESTRUCTURA\n"
-                "PULGAR ABAJO (I)  DISECCIÓN\n"
+                "PULGAR ABAJO (I)  VISTA INTERNA\n"
                 "ÍNDICE+MEÑIQUE (F)  SINAPSIS"
         )
         help_label.setObjectName("eyebrow")
@@ -431,9 +431,9 @@ class QtDesktopApplication(QMainWindow):
         layout.setContentsMargins(5, 4, 5, 4)
         layout.setSpacing(4)
         self.explosion_button = QPushButton("ESPARCIR (139) · E")
-        self.realism_button = QPushButton("BIOELÉCTRICO · R")
+        self.realism_button = QPushButton("DEMOSTRACIÓN · R")
         self.spatial_button = QPushButton("ESPACIAL · S")
-        self.interior_button = QPushButton("DISECCIÓN PROFUNDA · I")
+        self.interior_button = QPushButton("VISTA INTERNA · I")
         self.interior_button.setCheckable(True)
         self.interior_button.clicked.connect(self._toggle_interior)
         reset_button = QPushButton("RECONSTRUIR")
@@ -476,15 +476,15 @@ class QtDesktopApplication(QMainWindow):
         self.part_title = QLabel("ENCÉFALO HUMANO")
         self.part_title.setObjectName("partTitle")
         self.part_title.setWordWrap(True)
-        self.part_latin = QLabel("Encephalon · 139 Estructuras Parceladas (HCP-MMP1.0 / Rhoton)")
+        self.part_latin = QLabel("Encephalon · catálogo de OloBrain")
         self.part_latin.setObjectName("latin")
         self.part_latin.setWordWrap(True)
-        self.part_category = QLabel("ESTACIÓN NEUROQUIRÚRGICA INTERACTIVA")
+        self.part_category = QLabel("MODELO DIDÁCTICO")
         self.part_category.setObjectName("eyebrow")
         self.part_category.setWordWrap(True)
         self.part_summary = QLabel(
             "Selecciona cualquiera de las 139 estructuras cerebrales con la mano, el mouse o el "
-            "buscador izquierdo para inspeccionar su función corporal, del habla, conectoma y correlato quirúrgico."
+            "buscador izquierdo para explorar su ubicación y función general."
         )
         self.part_summary.setObjectName("body")
         self.part_summary.setWordWrap(True)
@@ -516,7 +516,7 @@ class QtDesktopApplication(QMainWindow):
             self.info_layout.addWidget(metric_frame)
             self.metric_labels.append((label, value, reference))
 
-        self.function_title = QLabel("FUNCIÓN CORPORAL, HABLA Y NEUROFISIOLOGÍA")
+        self.function_title = QLabel("FUNCIÓN GENERAL")
         self.function_title.setObjectName("section")
         self.function_text = QLabel(
             "Integración sensoriomotora, comprensión y producción del lenguaje (red dorsal/ventral), "
@@ -525,7 +525,7 @@ class QtDesktopApplication(QMainWindow):
         self.function_text.setObjectName("body")
         self.function_text.setWordWrap(True)
 
-        self.location_title = QLabel("RELACIONES MICROQUIRÚRGICAS (RHOTON)")
+        self.location_title = QLabel("UBICACIÓN Y RELACIONES ANATÓMICAS")
         self.location_title.setObjectName("section")
         self.location_text = QLabel(
             "Compartimentos supratentorial e infratentorial, irrigados por el Polígono de Willis y drenados por senos durales."
@@ -601,10 +601,8 @@ class QtDesktopApplication(QMainWindow):
             self.camera_label.setText(self.camera_status)
             if snapshot.realistic:
                 self.mode_label.setText(
-                    f"{snapshot.cycle.phase.value.upper()} · EEG {snapshot.cycle.dominant_eeg_hz:.0f} HZ"
+                    f"ESCENA DIDÁCTICA · {snapshot.cycle.phase.value.upper()}"
                 )
-                if snapshot.selected_part is None:
-                    self._show_cycle_status(snapshot)
             self.fps_label.setText(
                 f"GPU {self.renderer.render_fps:02.0f} FPS  ·  139 ESTRUCTURAS  ·  SIN VIDEO EN PANTALLA"
             )
@@ -637,18 +635,18 @@ class QtDesktopApplication(QMainWindow):
         elif result.action == InteractionAction.EXPLOSION_CHANGED:
             self._flash("ESPARCIMIENTO DE LAS 139 ESTRUCTURAS CEREBRALES ACTIVO")
         elif result.action == InteractionAction.REALISM_CHANGED:
-            self._flash("TEJIDO ENCEFÁLICO VIVO · ACTIVIDAD BIOELÉCTRICA SINCRONIZADA")
+            self._flash("DEMOSTRACIÓN DIDÁCTICA " + ("ACTIVA" if self.controller.snapshot().realistic else "EN PAUSA"))
         elif result.action == InteractionAction.SPATIAL_MODE_CHANGED:
             self._flash("VISTA ESPACIAL NEUROQUIRÚRGICA A PANTALLA COMPLETA")
         elif result.action == InteractionAction.INTERIOR_VIEW_CHANGED:
             self._flash(
-                "DISECCIÓN SUBCORTICAL PROFUNDA"
+                "CORTE LATERAL DIDÁCTICO"
                 if self.controller.snapshot().interior_view
                 else "CONVEXIDAD CORTICAL EXTERIOR"
             )
         elif result.action == InteractionAction.FLOW_CHANGED:
             self._flash(
-                "CONDUCCIÓN SINÁPTICA Y FLUJO VASCULAR "
+                "VÍAS NEURONALES Y CIRCULACIÓN ESQUEMÁTICAS "
                 + ("ACTIVOS" if self.controller.snapshot().flow_enabled else "OCULTOS")
             )
         elif result.action == InteractionAction.FOCUS_WHOLE:
@@ -715,9 +713,9 @@ class QtDesktopApplication(QMainWindow):
         self.spatial_button.setChecked(snapshot.spatial_mode)
         self.interior_button.setChecked(snapshot.interior_view)
         self.mode_label.setText(
-            "TEJIDO ENCEFÁLICO VIVO · BIOELECTRICIDAD ACTIVA"
+            "DEMOSTRACIÓN DIDÁCTICA"
             if snapshot.realistic
-            else ("DISECCIÓN SUBCORTICAL" if snapshot.interior_view else "CONVEXIDAD ANATÓMICA")
+            else ("CORTE LATERAL DIDÁCTICO" if snapshot.interior_view else "CONVEXIDAD ANATÓMICA")
         )
         self.left_panel.setVisible(not snapshot.spatial_mode)
         self.header.setVisible(not snapshot.spatial_mode)
@@ -748,22 +746,21 @@ class QtDesktopApplication(QMainWindow):
         self._inspected_part = identifier
         if part is None:
             self.part_title.setText("ENCÉFALO HUMANO (139 PARTES)")
-            self.part_latin.setText("Encephalon · Glasser HCP-MMP1.0 & Rhoton Microsurgical Atlas")
-            self.part_category.setText("EXPLORACIÓN NEUROQUIRÚRGICA Y FUNCIONAL")
+            self.part_latin.setText("Encephalon · catálogo de OloBrain")
+            self.part_category.setText("MODELO DIDÁCTICO · USO EDUCATIVO")
             self.part_summary.setText(
                 "Selecciona cualquiera de las 139 estructuras con la mano o desde el panel izquierdo. "
                 "Presiona E (o gesto de Victoria) para el esparcimiento 3D completo de las 139 regiones, "
-                "I para disección subcortical y F para visualizar potenciales de acción y flujo arterial."
+                "I abre el corte lateral con ventrículos y núcleos. F muestra los vasos y vías. "
+                "Selecciona un tracto en el catálogo para verlo por separado."
             )
             metrics = (
-                ("ESTRUCTURAS PARCELADAS", "139 Regiones", "Glasser Nature 2016 / Rhoton"),
-                ("NEURONAS Y SINAPSIS", "≈ 86×10⁹ neuronas", "Herculano-Houzel 2009"),
-                ("FLUJO SANGUÍNEO (CBF)", "50 mL/100g/min", "Polígono de Willis (750 mL/min)"),
+                ("CATÁLOGO DEL MODELO", f"{len(self.controller.catalog)} partes", "Incluye estructuras y agrupaciones"),
+                ("ANIMACIONES", "Escenas ilustrativas", "Geometría y tiempos esquemáticos"),
             )
             self.function_text.setText(
-                "Gobierna el movimiento voluntario contralateral (vía piramidal), la comprensión y articulación "
-                "del habla (Wernicke-Arqueado-Broca, Hickok & Poeppel), la memoria episódica (circuito de Papez), "
-                "los sentidos especiales y la homeostasis cardiorrespiratoria y neuroendocrina."
+                "Las redes del encéfalo participan en la percepción, el movimiento, el lenguaje, "
+                "la memoria y la regulación autónoma y endocrina."
             )
             self.location_text.setText(
                 "Cavidad craneal supratentorial (hemisferios y diencéfalo) e infratentorial (tronco y cerebelo)."
@@ -771,9 +768,9 @@ class QtDesktopApplication(QMainWindow):
         else:
             self.part_title.setText(part.display_name.upper())
             self.part_latin.setText(part.latin_name)
-            self.part_category.setText(f"{part.category.value}  ·  {part.system.value.upper()}")
+            self.part_category.setText(f"MODELO ESQUEMÁTICO · {part.system.value.upper()}")
             self.part_summary.setText(part.summary)
-            metrics = tuple((m.label, m.value, m.reference) for m in part.metrics[:3])
+            metrics = ()
             self.function_text.setText(part.function)
             self.location_text.setText(part.location)
 
@@ -786,19 +783,6 @@ class QtDesktopApplication(QMainWindow):
                 lbl_w.parentWidget().setVisible(True)
             else:
                 lbl_w.parentWidget().setVisible(False)
-
-    def _show_cycle_status(self, snapshot: BrainSnapshot) -> None:
-        cycle = snapshot.cycle
-        metrics = (
-            ("FASE NEUROFISIOLÓGICA", cycle.phase.value, "Ciclo sensoriomotor y del habla"),
-            ("OSCILACIÓN EEG DOMINANTE", f"{cycle.dominant_eeg_hz:.1f} Hz", "Buzsáki, Science 2004"),
-            ("PERFUSIÓN CEREBRAL", f"{int(cycle.cerebral_perfusion * 100)}%", "Acoplamiento neurovascular BOLD"),
-        )
-        for idx, (lbl_w, val_w, ref_w) in enumerate(self.metric_labels):
-            lbl, val, ref = metrics[idx]
-            lbl_w.setText(lbl)
-            val_w.setText(val)
-            ref_w.setText(ref)
 
     def _set_system_visibility(self, system: AnatomySystem, visible: bool) -> None:
         self.controller.set_system_visibility(system, visible)
@@ -816,12 +800,12 @@ class QtDesktopApplication(QMainWindow):
     def _toggle_interior(self) -> None:
         self.controller.toggle_interior_view()
         state = self.controller.snapshot()
-        self._flash("DISECCIÓN SUBCORTICAL ACTIVA" if state.interior_view else "VISTA CORTICAL EXTERIOR")
+        self._flash("CORTE LATERAL DIDÁCTICO" if state.interior_view else "VISTA CORTICAL EXTERIOR")
 
     def _toggle_flow(self) -> None:
         self.controller.toggle_neural_flow()
         self._flash(
-            "POTENCIALES DE ACCIÓN Y POLÍGONO DE WILLIS "
+            "VÍAS NEURONALES Y CIRCULACIÓN ESQUEMÁTICAS "
             + ("ACTIVOS" if self.controller.snapshot().flow_enabled else "OCULTOS")
         )
 
@@ -829,7 +813,7 @@ class QtDesktopApplication(QMainWindow):
         self.controller.toggle_realistic_activity()
         state = self.controller.snapshot()
         self._flash(
-            "TEJIDO BIOLÓGICO REALISTA · ACTIVIDAD BIOELÉCTRICA"
+            "DEMOSTRACIÓN DIDÁCTICA ACTIVA"
             if state.realistic
             else "MODO ANALÍTICO PARCELADO"
         )
@@ -840,7 +824,7 @@ class QtDesktopApplication(QMainWindow):
         self._flash(
             "VISTA ESPACIAL A PANTALLA COMPLETA"
             if state.spatial_mode
-            else "ESTACIÓN NEUROQUIRÚRGICA RESTAURADA"
+            else "VISTA DEL ATLAS RESTAURADA"
         )
 
     def _reset_view(self) -> None:

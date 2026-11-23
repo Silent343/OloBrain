@@ -218,12 +218,12 @@ _CATEGORY_TO_SYSTEM: dict[AnatomyCategory, AnatomySystem] = {
 
 
 class BrainActivityPhase(StrEnum):
-    """Six sequential neurophysiological phases of sensorimotor, cognitive & speech processing."""
+    """Six scenes in an illustrative teaching loop."""
 
-    SENSORY_TRANSDUCTION = "Recepción y transducción tálamo-cortical"
-    WERNICKE_COMPREHENSION = "Decodificación semántica (Wernicke BA22)"
+    SENSORY_TRANSDUCTION = "Relevos sensoriales hacia la corteza"
+    WERNICKE_COMPREHENSION = "Redes temporales del lenguaje"
     LIMBIC_HIPPOCAMPAL_INTEGRATION = "Integración límbica y memoria (Papez)"
-    ARCUATE_BROCA_SYNTHESIS = "Conducción dorsal y síntesis del habla (Broca)"
+    ARCUATE_BROCA_SYNTHESIS = "Vía dorsal del habla"
     MOTOR_PLANNING_BASAL_CEREBELLAR = "Modulación ganglios basales y cerebelo"
     CORTICOSPINAL_EXECUTION = "Ejecución motora piramidal y corticobulbar"
 
@@ -313,67 +313,10 @@ class FragmentOffset:
 
 @dataclass(frozen=True, slots=True)
 class NeuralCycleState:
-    """Neurophysiological cycle state modeling synaptic firing, EEG rhythms, and CSF/arterial pulse."""
+    """Current scene and normalized progress in the teaching loop."""
 
     phase: BrainActivityPhase
     progress: float
-    cortical_depolarization: float
-    subcortical_modulation: float
-    sensory_afferent_gate_open: bool
-    motor_efferent_gate_open: bool
-    cerebral_perfusion: float
-    electrical_progress: float
-    dominant_eeg_hz: float = 40.0
-
-    @property
-    def atrial_contraction(self) -> float:
-        """Compatibility property representing cortical surface bioelectric micro-pulsation."""
-        return self.cortical_depolarization
-
-    @property
-    def ventricular_contraction(self) -> float:
-        """Compatibility property representing deep nuclear / brainstem pulse amplitude."""
-        return self.subcortical_modulation
-
-    @property
-    def atrioventricular_valves_open(self) -> bool:
-        """True when afferent thalamo-cortical & language association relays are firing."""
-        return self.sensory_afferent_gate_open
-
-    @property
-    def semilunar_valves_open(self) -> bool:
-        """True when efferent corticospinal, corticobulbar & motor execution tracts are firing."""
-        return self.motor_efferent_gate_open
-
-    @property
-    def coronary_perfusion(self) -> float:
-        return self.cerebral_perfusion
-
-    @property
-    def atrioventricular_opening(self) -> float:
-        """Continuous synaptic gate factor for afferent/association neural pathways."""
-        if not self.sensory_afferent_gate_open:
-            return 0.0
-        return 0.85 + 0.15 * math.sin(self.progress * math.tau)
-
-    @property
-    def semilunar_opening(self) -> float:
-        """Continuous synaptic gate factor for efferent pyramidal/corticobulbar execution."""
-        if not self.motor_efferent_gate_open:
-            return 0.0
-        return 0.85 + 0.15 * math.cos(self.progress * math.tau)
-
-    @property
-    def ventricular_emptying(self) -> float:
-        """Smooth physiological brain pulsation (Monro-Kellie systolic-CSF wave)."""
-        if self.phase == BrainActivityPhase.CORTICOSPINAL_EXECUTION:
-            t = (self.progress - 0.80) / 0.20
-        elif self.phase == BrainActivityPhase.ARCUATE_BROCA_SYNTHESIS:
-            t = (self.progress - 0.50) / 0.16
-        else:
-            return 0.35 * math.sin(self.progress * math.tau) ** 2
-        t = max(0.0, min(1.0, t))
-        return t * t * (3.0 - 2.0 * t)
 
 
 CardiacCycleState = NeuralCycleState
@@ -389,8 +332,6 @@ class BrainSnapshot:
     selected_part: BrainPartId | None
     realistic: bool
     beating: bool
-    beat_scale: float
-    bpm: int
     spatial_mode: bool
     fragment_offsets: tuple[FragmentOffset, ...]
     grabbed_fragment: BrainPartId | None
@@ -400,7 +341,7 @@ class BrainSnapshot:
     selected_element: AnatomicalElement | None = None
     grabbed_element: AnatomicalElement | None = None
     flow_enabled: bool = False
-    flow_times: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    vascular_progress: float = 0.0
 
 
 HeartSnapshot = BrainSnapshot
@@ -426,9 +367,8 @@ class BrainExperience:
         self._grabbed_fragment: BrainPartId | None = None
         self._grabbed_element: AnatomicalElement | None = None
         self._flow_enabled = False
-        self._flow_times = [0.0, 0.0, 0.0]
-        self._bpm = 40  # 40 Hz Gamma cognitive binding / 60 cycles per min reference
-        self._beat_clock = 0.0
+        self._vascular_progress = 0.0
+        self._demo_progress = 0.0
         self._visible_systems = set(AnatomySystem)
         # Meninges start hidden so the pial cortical surface and gyri are immediately visible,
         # just as pericardium starts hidden in OloHeart.
@@ -447,6 +387,10 @@ class BrainExperience:
             BrainPartId.INSULAR_CORTEX_L,
             BrainPartId.INSULAR_CORTEX_R,
             BrainPartId.PRIMARY_AUDITORY_HESCHL_BI,
+            BrainPartId.LEFT_LATERAL_VENTRICLE,
+            BrainPartId.RIGHT_LATERAL_VENTRICLE,
+            BrainPartId.FORAMEN_OF_MONRO_LEFT,
+            BrainPartId.FORAMEN_OF_MONRO_RIGHT,
             BrainPartId.THIRD_VENTRICLE,
             BrainPartId.FOURTH_VENTRICLE,
             BrainPartId.CEREBRAL_AQUEDUCT_SYLVIUS,
@@ -455,7 +399,7 @@ class BrainExperience:
             BrainPartId.DENTATE_AND_DEEP_CEREBELLAR_NUCLEI,
             BrainPartId.RETICULAR_ACTIVATING_SYSTEM_ARAS,
         }:
-            self._interior_view = True
+            self._open_interior()
 
     def focus_whole_brain(self) -> None:
         self._selected_part = None
@@ -519,7 +463,20 @@ class BrainExperience:
         self._spatial_mode = not self._spatial_mode
 
     def toggle_interior_view(self) -> None:
-        self._interior_view = not self._interior_view
+        if self._interior_view:
+            self._interior_view = False
+        else:
+            self._open_interior()
+
+    def _open_interior(self) -> None:
+        if self._interior_view:
+            return
+        self._interior_view = True
+        self._visible_systems.add(AnatomySystem.MENINGES_AND_VENTRICLES)
+        yaw = math.remainder(self._target_rotation[1], math.tau)
+        if abs(yaw) < 0.85 and self._target_explosion < 0.5:
+            # A lateral starting angle looks through the cortical window.
+            self._target_rotation[1] += math.copysign(1.12, yaw) - yaw
 
     def toggle_neural_flow(self) -> None:
         self._flow_enabled = not self._flow_enabled
@@ -565,21 +522,10 @@ class BrainExperience:
         self._explosion += (self._target_explosion - self._explosion) * min(1.0, delta * 7.5)
 
         if self._beating:
-            self._beat_clock = (self._beat_clock + delta * 0.42) % 1.0
-        cycle = self._compute_cycle(self._beat_clock if self._beating else 0.0)
-        if self._flow_enabled:
-            # Gate 0: Continuous vascular & basal oscillations
-            self._flow_times[0] = (self._flow_times[0] + delta * 0.65) % 100.0
-            if self._beating and cycle.sensory_afferent_gate_open:
-                self._flow_times[1] = (self._flow_times[1] + delta * 0.85) % 100.0
-            if self._beating and cycle.motor_efferent_gate_open:
-                self._flow_times[2] = (self._flow_times[2] + delta * 0.95) % 100.0
-
-        beat_scale = (
-            1.0 + 0.012 * cycle.cortical_depolarization + 0.018 * cycle.subcortical_modulation
-            if self._beating
-            else 1.0
-        )
+            self._demo_progress = (self._demo_progress + delta / 12.0) % 1.0
+        cycle = self._compute_cycle(self._demo_progress)
+        if self._flow_enabled and self._explosion < 0.035 and not self._fragment_offsets:
+            self._vascular_progress = (self._vascular_progress + delta * 0.4) % 1.0
         offsets = tuple(
             FragmentOffset(part_id, x, y, z, element_key)
             for (part_id, element_key), (x, y, z) in self._fragment_offsets.items()
@@ -593,8 +539,6 @@ class BrainExperience:
             selected_part=self._selected_part,
             realistic=self._realistic,
             beating=self._beating,
-            beat_scale=beat_scale,
-            bpm=self._bpm,
             spatial_mode=self._spatial_mode,
             fragment_offsets=offsets,
             grabbed_fragment=self._grabbed_fragment,
@@ -604,86 +548,16 @@ class BrainExperience:
             selected_element=self._selected_element,
             grabbed_element=self._grabbed_element,
             flow_enabled=self._flow_enabled,
-            flow_times=(self._flow_times[0], self._flow_times[1], self._flow_times[2]),
+            vascular_progress=self._vascular_progress,
         )
 
     def snapshot(self) -> BrainSnapshot:
         return self.tick(0.0)
 
-    @classmethod
-    def _compute_cycle(cls, p: float) -> NeuralCycleState:
-        """Compute the 6-phase neurophysiological cycle (sensory -> language -> memory -> motor)."""
-        p = p % 1.0
-        if p < 0.16:
-            phase = BrainActivityPhase.SENSORY_TRANSDUCTION
-            cortical = cls._smoothstep(p / 0.16) * 0.75
-            subcortical = 0.65
-            afferent_open = True
-            efferent_open = False
-            perfusion = 0.78
-            eeg_hz = 12.0  # Alpha-Beta transition
-        elif p < 0.33:
-            phase = BrainActivityPhase.WERNICKE_COMPREHENSION
-            t = (p - 0.16) / 0.17
-            cortical = 0.75 + 0.25 * math.sin(t * math.pi)
-            subcortical = 0.45
-            afferent_open = True
-            efferent_open = False
-            perfusion = 0.84
-            eeg_hz = 38.0  # Gamma semantic binding
-        elif p < 0.50:
-            phase = BrainActivityPhase.LIMBIC_HIPPOCAMPAL_INTEGRATION
-            t = (p - 0.33) / 0.17
-            cortical = 0.65
-            subcortical = 0.85 * math.sin(t * math.pi) + 0.15
-            afferent_open = False
-            efferent_open = False
-            perfusion = 0.88
-            eeg_hz = 6.5  # Theta hippocampal-prefrontal coupling
-        elif p < 0.68:
-            phase = BrainActivityPhase.ARCUATE_BROCA_SYNTHESIS
-            t = (p - 0.50) / 0.18
-            cortical = 0.92 * cls._smoothstep(t)
-            subcortical = 0.55
-            afferent_open = True
-            efferent_open = True
-            perfusion = 0.94
-            eeg_hz = 42.0  # High Gamma dorsal stream transfer
-        elif p < 0.84:
-            phase = BrainActivityPhase.MOTOR_PLANNING_BASAL_CEREBELLAR
-            t = (p - 0.68) / 0.16
-            cortical = 0.80
-            subcortical = 0.95 * math.sin(t * math.pi)
-            afferent_open = False
-            efferent_open = True
-            perfusion = 0.90
-            eeg_hz = 22.0  # Beta sensorimotor loop
-        else:
-            phase = BrainActivityPhase.CORTICOSPINAL_EXECUTION
-            t = (p - 0.84) / 0.16
-            cortical = 1.0 - 0.40 * t
-            subcortical = 0.90 * (1.0 - 0.5 * t)
-            afferent_open = False
-            efferent_open = True
-            perfusion = 0.96
-            eeg_hz = 45.0  # Pyramidal motor burst
-
-        return NeuralCycleState(
-            phase=phase,
-            progress=p,
-            cortical_depolarization=cortical,
-            subcortical_modulation=subcortical,
-            sensory_afferent_gate_open=afferent_open,
-            motor_efferent_gate_open=efferent_open,
-            cerebral_perfusion=perfusion,
-            electrical_progress=p,
-            dominant_eeg_hz=eeg_hz,
-        )
-
     @staticmethod
-    def _smoothstep(value: float) -> float:
-        clamped = max(0.0, min(1.0, value))
-        return clamped * clamped * (3.0 - 2.0 * clamped)
+    def _compute_cycle(progress: float) -> NeuralCycleState:
+        scenes = tuple(BrainActivityPhase)
+        return NeuralCycleState(scenes[int(progress * len(scenes))], progress)
 
     @staticmethod
     def _clamp(value: float, minimum: float, maximum: float) -> float:

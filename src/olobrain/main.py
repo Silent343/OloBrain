@@ -1,4 +1,4 @@
-"""Composition root for the OloBrain native 3D neurosurgical workstation."""
+"""Composition root for the OloBrain educational 3D atlas."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from olobrain.infrastructure.vision import MediaPipeHandTracker
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="OloBrain 3D spatial neurosurgical workstation (139 structures)")
+    parser = argparse.ArgumentParser(description="OloBrain interactive 3D brain atlas (139 selectable parts)")
     parser.add_argument("--windowed", action="store_true", help="Open in a resizable desktop window")
     parser.add_argument("--no-camera", action="store_true", help="Disable hand tracking and use mouse controls")
     parser.add_argument("--camera", type=int, default=0, help="Camera device index")
@@ -28,16 +28,17 @@ def main(argv: list[str] | None = None) -> int:
 
         meshes = build_brain_geometry()
         routes = build_flow_routes()
-        assert len(controller.catalog) == 139
-        assert {mesh.part_id for mesh in meshes} == {part.identifier for part in controller.catalog}
-        assert len({mesh.element_key for mesh in meshes}) == 139
+        expected = {(part.identifier, part.identifier.value) for part in controller.catalog}
+        mesh_identities = {(mesh.part_id, mesh.element_key) for mesh in meshes}
+        if len(controller.catalog) != 139 or len(expected) != 139 or mesh_identities != expected:
+            raise RuntimeError("Expected 139 distinct catalog entries with matching selectable mesh identities")
         print(
-            f"OloBrain smoke test passed: {len(meshes)} meshes, "
-            f"{len(controller.catalog)} brain structures, {len(routes)} bioelectric/vascular routes"
+            f"OloBrain smoke test passed: {len(controller.catalog)} selectable catalog entries, "
+            f"{len(meshes)} meshes, {len(routes)} schematic neural/vascular routes"
         )
         return 0
 
-    # Start in Realistic Biological Tissue & Bioelectric Activity Mode by default
+    # Start the teaching loop by default.
     controller.toggle_realistic_activity()
 
     tracker = (

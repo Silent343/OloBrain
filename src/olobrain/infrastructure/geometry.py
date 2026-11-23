@@ -69,6 +69,7 @@ class AnatomicalMesh:
     valve_center: Vec3 | None = None
     valve_radius: float = 0.0
     support_motion: tuple[tuple[float, ...], ...] = ()
+    vertex_normals: tuple[Vec3, ...] = ()
 
 
 def _hex(value: str) -> tuple[int, int, int]:
@@ -218,8 +219,12 @@ def _tube(
     element_name: str = "",
     view: str = "all",
     opacity: float = 1.0,
+    cross_section: tuple[float, float] = (1.0, 1.0),
+    radius_profile: tuple[float, ...] = (),
 ) -> AnatomicalMesh:
-    """Sweep a smooth parallel-transported cross-section along a 3D spline with hemispherical endcaps."""
+    """Sweep a capped cross-section along a spline, with an optional scale at each control point."""
+    if radius_profile and len(radius_profile) != len(path):
+        raise ValueError("radius_profile must match the path control points")
     samples = _curve_points(path, curve_steps) if len(path) > 2 else _curve_points(path, max(2, curve_steps))
     vertices: list[Vec3] = []
     faces: list[tuple[int, int, int]] = []
@@ -257,20 +262,25 @@ def _tube(
                 binormal = curr_t.cross(normal).normalized()
 
         progress = index / max(1, len(samples) - 1)
-        # Smooth organic tapering at ends for gyral parcels
         envelope = 1.0 - taper * progress
+        if radius_profile:
+            along = progress * (len(radius_profile) - 1)
+            start = min(int(along), len(radius_profile) - 2)
+            blend = along - start
+            envelope *= radius_profile[start] * (1.0 - blend) + radius_profile[start + 1] * blend
         if gyral_bump > 0.0:
             envelope *= 0.78 + 0.28 * math.sin(progress * math.pi)
             envelope *= 1.0 + gyral_bump * math.sin(progress * math.pi * 5.0)
         local_r = max(0.004, radius * envelope)
 
+        scale_n, scale_b = cross_section
+        if gyral_bump > 0.0:
+            scale_n *= 1.12
+            scale_b *= 0.88
         for side in range(sides):
             theta = math.tau * side / sides
             cos_t = math.cos(theta)
             sin_t = math.sin(theta)
-            # Slightly flattened oval cross-section for cortical gyri
-            scale_n = 1.12 if gyral_bump > 0.0 else 1.0
-            scale_b = 0.88 if gyral_bump > 0.0 else 1.0
             offset = normal * (local_r * scale_n * cos_t) + binormal * (local_r * scale_b * sin_t)
             vertices.append(point + offset)
 
@@ -288,9 +298,10 @@ def _tube(
 
     # Endcap vertices to ensure closed, watertight meshes
     start_center_idx = len(vertices)
-    vertices.append(samples[0] - tangents[0] * (radius * 0.28))
+    vertices.append(samples[0] - tangents[0] * (radius * (radius_profile[0] if radius_profile else 1.0) * 0.28))
     end_center_idx = len(vertices)
-    vertices.append(samples[-1] + tangents[-1] * (radius * 0.28))
+    end_radius = radius * (1.0 - taper) * (radius_profile[-1] if radius_profile else 1.0)
+    vertices.append(samples[-1] + tangents[-1] * (end_radius * 0.28))
 
     last_ring_base = (len(samples) - 1) * sides
     for side in range(sides):

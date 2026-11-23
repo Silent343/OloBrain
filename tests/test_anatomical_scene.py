@@ -57,7 +57,92 @@ class AnatomicalSceneTests(unittest.TestCase):
         surfaces = [m for m in self.meshes if m.part_id == I.SUPERIOR_FRONTAL_GYRUS_L and m.view != "all"]
         self.assertEqual({"exterior"}, {m.view for m in surfaces if visible_mesh(m, state)})
         state = replace(state, interior_view=True)
-        self.assertEqual({"interior"}, {m.view for m in surfaces if visible_mesh(m, state)})
+        self.assertEqual({"cutaway-left-far"}, {m.view for m in surfaces if visible_mesh(m, state)})
+        state = replace(state, rotation_y=-1.12)
+        self.assertEqual({"cutaway-left-near"}, {m.view for m in surfaces if visible_mesh(m, state)})
+        state = replace(state, explosion=0.8)
+        self.assertEqual({"exterior"}, {m.view for m in surfaces if visible_mesh(m, state)})
+
+    def test_cutaway_keeps_opaque_cortical_rim_and_reveals_ventricles(self) -> None:
+        controller = BrainController()
+        controller.toggle_interior_view()
+        state = controller.tick(0.2)
+        visible = [mesh for mesh in self.meshes if visible_mesh(mesh, state)]
+        cortical = [
+            mesh for mesh in visible
+            if mesh.part_id in {I.SUPERIOR_FRONTAL_GYRUS_L, I.SUPERIOR_FRONTAL_GYRUS_R}
+        ]
+        self.assertTrue(cortical)
+        self.assertTrue(all(mesh.opacity == 1.0 for mesh in cortical))
+        self.assertTrue(any(mesh.part_id == I.LEFT_LATERAL_VENTRICLE for mesh in visible))
+        self.assertFalse(any(mesh.part_id == I.FALX_CEREBRI for mesh in visible))
+        self.assertFalse(any(mesh.part_id == I.ARCUATE_FASCICULUS_L for mesh in visible))
+        artery = next(mesh for mesh in self.meshes if mesh.part_id == I.MIDDLE_CEREBRAL_ARTERY_MCA_L)
+        self.assertFalse(visible_mesh(artery, state))
+        self.assertTrue(visible_mesh(artery, replace(state, flow_enabled=True)))
+        self.assertGreater(abs(state.rotation_y), 0.8)
+        controller.select_part(I.ARCUATE_FASCICULUS_L)
+        self.assertTrue(any(
+            mesh.part_id == I.ARCUATE_FASCICULUS_L and visible_mesh(mesh, controller.snapshot())
+            for mesh in self.meshes
+        ))
+
+    def test_cerebellar_hemispheres_are_flattened_beneath_the_occipital_lobes(self) -> None:
+        for part in (I.CEREBELLAR_HEMISPHERE_L, I.CEREBELLAR_HEMISPHERE_R):
+            mesh = next(mesh for mesh in self.meshes if mesh.part_id == part)
+            points = np.asarray([(v.x, v.y, v.z) for v in mesh.vertices])
+            width, height, depth = np.ptp(points, axis=0)
+            self.assertLess(height, 0.68 * min(width, depth))
+            self.assertLess(points[:, 2].mean(), -0.48)
+
+    def test_lateral_ventricles_include_a_separate_tapered_occipital_horn(self) -> None:
+        for part in (I.LEFT_LATERAL_VENTRICLE, I.RIGHT_LATERAL_VENTRICLE):
+            meshes = [mesh for mesh in self.meshes if mesh.part_id == part]
+            self.assertGreaterEqual(len(meshes), 2)
+            body, occipital_horn = meshes[:2]
+            self.assertLess(min(v.z for v in occipital_horn.vertices), min(v.z for v in body.vertices))
+            self.assertGreater(max(v.y for v in body.vertices) - min(v.y for v in body.vertices), 0.38)
+
+    def test_middle_cerebral_artery_branches_share_the_trunk_selection(self) -> None:
+        for side, part in ((1, I.MIDDLE_CEREBRAL_ARTERY_MCA_L), (-1, I.MIDDLE_CEREBRAL_ARTERY_MCA_R)):
+            meshes = [mesh for mesh in self.meshes if mesh.part_id == part]
+            self.assertGreaterEqual(len(meshes), 3)
+            self.assertEqual({part.value}, {mesh.element_key for mesh in meshes})
+            self.assertEqual(1, len({mesh.explosion_vector for mesh in meshes}))
+            junction = np.array((side * 0.44, -0.02, 0.08))
+            temporal = meshes[1]
+            points = np.array([(v.x, v.y, v.z) for v in temporal.vertices])
+            self.assertLess(np.linalg.norm(points - junction, axis=1).min(), 0.02)
+
+    def test_medulla_pyramids_stay_grouped_with_the_tapered_medulla(self) -> None:
+        medulla = [mesh for mesh in self.meshes if mesh.part_id == I.MEDULLA_OBLONGATA_PYRAMIDS]
+        self.assertEqual(3, len(medulla))
+        self.assertEqual({I.MEDULLA_OBLONGATA_PYRAMIDS.value}, {mesh.element_key for mesh in medulla})
+        self.assertLess(max(abs(v.x) for v in medulla[0].vertices if v.y < -0.78), 0.06)
+
+    def test_fourth_ventricle_is_behind_the_pons_and_joins_the_aqueduct(self) -> None:
+        pons = next(mesh for mesh in self.meshes if mesh.part_id == I.PONS_VAROLII)
+        ventricle = next(mesh for mesh in self.meshes if mesh.part_id == I.FOURTH_VENTRICLE)
+        aqueduct = next(mesh for mesh in self.meshes if mesh.part_id == I.CEREBRAL_AQUEDUCT_SYLVIUS)
+        self.assertLess(max(v.z for v in ventricle.vertices), pons.deformation_center.z)
+        self.assertGreater(ventricle.deformation_center.y, pons.deformation_center.y - 0.06)
+        self.assertLess(min((v - aqueduct.vertices[-1]).length() for v in ventricle.vertices), 0.018)
+
+    def test_every_catalog_entry_can_be_revealed_from_either_view(self) -> None:
+        controller = BrainController()
+        for interior in (False, True):
+            for part in controller.catalog:
+                with self.subTest(part=part.identifier, interior=interior):
+                    controller.reset_view()
+                    if interior:
+                        controller.toggle_interior_view()
+                    controller.select_part(part.identifier)
+                    state = controller.snapshot()
+                    self.assertEqual(part.identifier, state.selected_part)
+                    self.assertTrue(any(
+                        mesh.part_id == part.identifier and visible_mesh(mesh, state)
+                        for mesh in self.meshes
+                    ))
 
     def test_thumb_down_opens_deep_dissection_once_without_moving_selection(self) -> None:
         controller = BrainController()

@@ -77,7 +77,6 @@ from PySide6.QtWidgets import QWidget
 from olobrain.domain.model import (
     AnatomicalElement,
     AnatomySystem,
-    BrainActivityPhase,
     BrainPart,
     BrainPartId,
     BrainSnapshot,
@@ -97,11 +96,6 @@ layout(location = 1) in vec3 aNormal;
 uniform mat4 uModel;
 uniform mat4 uView;
 uniform mat4 uProjection;
-uniform float uCorticalPulse;
-uniform float uSubcorticalPulse;
-uniform float uContractileGroup;
-uniform float uIsTissue;
-uniform vec3 uDeformCenter;
 
 out vec3 vWorldPosition;
 out vec3 vNormal;
@@ -109,21 +103,11 @@ out vec3 vObjectPosition;
 out vec3 vObjectNormal;
 
 void main() {
-    vec3 position = aPosition;
-    vec3 objectNormal = aNormal;
-    if (uIsTissue > 0.5 && uContractileGroup > 0.5) {
-        float pulse = uContractileGroup < 1.5
-            ? uCorticalPulse * 0.010
-            : uSubcorticalPulse * 0.014;
-        vec3 deformation = vec3(1.0 + pulse, 1.0 + pulse * 0.8, 1.0 + pulse);
-        position = uDeformCenter + (position - uDeformCenter) * deformation;
-        objectNormal = normalize(aNormal / deformation);
-    }
-    vec4 world = uModel * vec4(position, 1.0);
+    vec4 world = uModel * vec4(aPosition, 1.0);
     vWorldPosition = world.xyz;
-    vObjectPosition = position;
+    vObjectPosition = aPosition;
     vObjectNormal = aNormal;
-    vNormal = normalize(transpose(inverse(mat3(uModel))) * objectNormal);
+    vNormal = normalize(transpose(inverse(mat3(uModel))) * aNormal);
     gl_Position = uProjection * uView * world;
 }
 """
@@ -142,14 +126,11 @@ uniform vec3 uMeshCenter;
 uniform float uRoughness;
 uniform float uSheen;
 uniform float uOpacity;
-uniform float uIsTissue;
+uniform float uIsCortex;
 uniform float uHighlighted;
 uniform float uHovered;
 uniform float uAnalytical;
 uniform float uActivation;
-uniform float uCycleProgress;
-uniform float uBioelectricConduction;
-uniform float uArrivalPhase;
 uniform int uPicking;
 
 out vec4 fragmentColor;
@@ -178,8 +159,8 @@ void main() {
         return;
     }
 
-    float organic = uIsTissue > 0.5 ? tissueNoise(vObjectPosition * 14.0) : 0.5;
-    float microSulci = uIsTissue > 0.5 ? tissueNoise(vObjectPosition * 34.0) : 0.5;
+    float organic = uIsCortex > 0.5 ? tissueNoise(vObjectPosition * 14.0) : 0.5;
+    float microSulci = uIsCortex > 0.5 ? tissueNoise(vObjectPosition * 34.0) : 0.5;
     vec3 wp = vObjectPosition + 0.085 * vec3(
         sin(vObjectPosition.y * 5.2 + vObjectPosition.z * 4.4),
         cos(vObjectPosition.z * 5.0 - vObjectPosition.x * 4.6),
@@ -187,10 +168,9 @@ void main() {
     );
     float gyralA = sin(wp.x * 8.2 + wp.y * 7.8 + 1.20 * cos(wp.z * 7.5 - wp.y * 6.5));
     float gyralB = cos(wp.z * 8.5 - wp.y * 7.5 + 1.10 * sin(wp.x * 8.0 + wp.z * 6.8));
-    float sulcalField = gyralA;
 
     vec3 normal = normalize(gl_FrontFacing ? vNormal : -vNormal);
-    if (uIsTissue > 0.5) {
+    if (uIsCortex > 0.5) {
         vec3 microNormal = vec3(gyralA, gyralB, (microSulci - 0.5) * 1.8);
         normal = normalize(normal + microNormal * 0.042);
     }
@@ -212,7 +192,7 @@ void main() {
     float s1 = exp(-pow(gyralA / 0.28, 2.0)); float s2 = exp(-pow(gyralB / 0.24, 2.0)) * exp(-pow((gyralA - 0.50) / 0.42, 2.0)); float sulcusDepth = max(s1, s2 * 0.85);
     float pialCapillary = exp(-pow(sin(vObjectPosition.y * 36.0 + organic * 6.0) / 0.06, 2.0));
     vec3 base = uBaseColor * (0.94 + organic * 0.12);
-    if (uIsTissue > 0.5 && uAnalytical < 0.5) {
+    if (uIsCortex > 0.5 && uAnalytical < 0.5) {
         // Darken sulcal troughs with vascular reddish-brown and tint fine pial vessels
         base = mix(base, vec3(0.36, 0.13, 0.12), sulcusDepth * 0.42);
         base = mix(base, vec3(0.76, 0.16, 0.15), pialCapillary * 0.16);
@@ -225,13 +205,6 @@ void main() {
     vec3 color = diffuse + arachnoidWetSheen + subsurfacePial;
 
     color += base * uActivation * 0.32;
-    if (uBioelectricConduction > 0.5) {
-        float spatialWave = sin(vObjectPosition.z * 10.0 - vObjectPosition.y * 8.0 - uCycleProgress * 18.85);
-        float spike = pow(max(0.0, spatialWave), 6.0);
-        float arrivalWindow = exp(-pow(fract(uCycleProgress - uArrivalPhase + 1.0) - 0.15, 2.0) / 0.035);
-        vec3 actionPotentialGlow = mix(vec3(0.10, 0.90, 1.0), vec3(1.0, 0.84, 0.28), spike);
-        color += actionPotentialGlow * (0.26 * spike + 0.38 * arrivalWindow);
-    }
 
     if (uHovered > 0.5) {
         color += fresnel * vec3(0.15, 0.65, 0.75) + vec3(0.06, 0.18, 0.22);
@@ -268,7 +241,6 @@ class _GpuMesh:
     opacity: float
     element_key: str
     element_name: str
-    deformation_center: np.ndarray
 
 
 def _identity() -> np.ndarray:
@@ -493,10 +465,7 @@ class GpuBrainWidget(QOpenGLWidget):
             "uModel",
             "uView",
             "uProjection",
-            "uCorticalPulse",
-            "uSubcorticalPulse",
-            "uContractileGroup",
-            "uIsTissue",
+            "uIsCortex",
             "uBaseColor",
             "uCameraPosition",
             "uPickColor",
@@ -509,10 +478,6 @@ class GpuBrainWidget(QOpenGLWidget):
             "uPicking",
             "uMeshCenter",
             "uActivation",
-            "uCycleProgress",
-            "uBioelectricConduction",
-            "uArrivalPhase",
-            "uDeformCenter",
         )
         self._uniforms = {
             name: glGetUniformLocation(self._program, name) for name in uniform_names
@@ -713,7 +678,12 @@ class GpuBrainWidget(QOpenGLWidget):
                 )
                 component_faces = np.asarray(component.faces, dtype=np.uint32)[:, (0, 2, 1)].copy()
                 vertex_chunks.append(component_vertices)
-                normal_chunks.append(_vertex_normals(component_vertices, component_faces.astype(np.int32)))
+                if component.vertex_normals:
+                    normal_chunks.append(np.asarray(
+                        [(n.x, n.y, n.z) for n in component.vertex_normals], dtype=np.float32,
+                    ))
+                else:
+                    normal_chunks.append(_vertex_normals(component_vertices, component_faces.astype(np.int32)))
                 index_chunks.append(component_faces.reshape(-1) + vertex_offset)
                 vertex_offset += len(component_vertices)
             vertices = np.concatenate(vertex_chunks, axis=0)
@@ -757,16 +727,6 @@ class GpuBrainWidget(QOpenGLWidget):
                     source.opacity,
                     source.element_key or source.part_id.value,
                     source.element_name,
-                    np.asarray(
-                        (
-                            source.deformation_center.x,
-                            source.deformation_center.y,
-                            source.deformation_center.z,
-                        )
-                        if source.deformation_center
-                        else (vertices.min(axis=0) + vertices.max(axis=0)) * 0.5,
-                        dtype=np.float32,
-                    ),
                 )
             )
         glBindVertexArray(0)
@@ -782,9 +742,6 @@ class GpuBrainWidget(QOpenGLWidget):
         glUniformMatrix4fv(self._uniforms["uProjection"], 1, GL_TRUE, projection)
         glUniform3f(self._uniforms["uCameraPosition"], 0.0, 0.08, 6.0)
         glUniform1i(self._uniforms["uPicking"], 1 if picking else 0)
-        glUniform1f(self._uniforms["uCorticalPulse"], snapshot.cycle.cortical_depolarization)
-        glUniform1f(self._uniforms["uSubcorticalPulse"], snapshot.cycle.subcortical_modulation)
-        glUniform1f(self._uniforms["uCycleProgress"], snapshot.cycle.progress)
         self._draw_mesh_group(snapshot, scale, picking)
 
     def _scene_camera(self, snapshot: BrainSnapshot) -> tuple[np.ndarray, np.ndarray, float]:
@@ -826,8 +783,16 @@ class GpuBrainWidget(QOpenGLWidget):
     def _draw_mesh_group(self, snapshot: BrainSnapshot, scale: float, picking: bool) -> None:
         flowing = circulation_visible(snapshot)
         hovered_id = self._hovered_element.part_id if self._hovered_element else None
+        featured_parts = {
+            part
+            for route in self._flow_renderer.routes
+            if route.scene is not None and route.active(snapshot)
+            for part in route.parts
+        } if not picking else set()
 
         def opacity_of(mesh: _GpuMesh) -> float:
+            if snapshot.interior_view:
+                return mesh.opacity
             system = anatomy_system_for(mesh.part_id)
             if flowing and system in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
@@ -849,13 +814,11 @@ class GpuBrainWidget(QOpenGLWidget):
                 continue
             model = placement_matrix(snapshot, mesh.explosion, mesh.part_id, scale, mesh.element_key)
             glUniformMatrix4fv(self._uniforms["uModel"], 1, GL_TRUE, model)
-            glUniform1f(self._uniforms["uIsTissue"], 1.0 if mesh.tissue else 0.0)
-            system = anatomy_system_for(mesh.part_id)
-            group = 1.0 if system in {
+            cortical = mesh.tissue and anatomy_system_for(mesh.part_id) in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
                 AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
-            } else 2.0
-            glUniform1f(self._uniforms["uContractileGroup"], group)
+            }
+            glUniform1f(self._uniforms["uIsCortex"], float(cortical))
             opacity = opacity_of(mesh)
             glDepthMask(GL_TRUE if picking or opacity >= 1.0 else GL_FALSE)
             glUniform1f(self._uniforms["uOpacity"], 1.0 if picking else opacity)
@@ -872,23 +835,10 @@ class GpuBrainWidget(QOpenGLWidget):
             )
             glUniform1f(self._uniforms["uAnalytical"], 0.0 if snapshot.realistic else 1.0)
 
-            conduction_active = (snapshot.beating or hovered_id == mesh.part_id) and system in {
-                AnatomySystem.WHITE_MATTER_CONNECTOME,
-                AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
-                AnatomySystem.LIMBIC_AND_MEMORY_SYSTEM,
-            }
-            glUniform1f(self._uniforms["uBioelectricConduction"], float(conduction_active))
-            arrival_map = {
-                AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS: 0.25,
-                AnatomySystem.LIMBIC_AND_MEMORY_SYSTEM: 0.42,
-                AnatomySystem.WHITE_MATTER_CONNECTOME: 0.58,
-            }
-            glUniform1f(self._uniforms["uArrivalPhase"], arrival_map.get(system, 0.15))
-            glUniform1f(self._uniforms["uActivation"], self._activation(mesh.part_id, snapshot))
+            glUniform1f(self._uniforms["uActivation"], 0.5 if mesh.part_id in featured_parts else 0.0)
             color = mesh.realistic_color if snapshot.realistic else mesh.analysis_color
             glUniform3f(self._uniforms["uBaseColor"], *color)
             glUniform3f(self._uniforms["uMeshCenter"], *mesh.center)
-            glUniform3f(self._uniforms["uDeformCenter"], *mesh.deformation_center)
             roughness = 0.44 if mesh.tissue else 0.28
             sheen = 0.64 if mesh.tissue else 0.36
             glUniform1f(self._uniforms["uRoughness"], roughness)
@@ -904,53 +854,6 @@ class GpuBrainWidget(QOpenGLWidget):
             glDrawElements(GL_TRIANGLES, mesh.index_count, GL_UNSIGNED_INT, None)
         glDepthMask(GL_TRUE)
 
-    @staticmethod
-    def _activation(part: BrainPartId, snapshot: BrainSnapshot) -> float:
-        if not snapshot.realistic:
-            return 0.0
-        phase = snapshot.cycle.phase
-        system = anatomy_system_for(part)
-        if phase == BrainActivityPhase.SENSORY_TRANSDUCTION and part in {
-            BrainPartId.THALAMUS_L,
-            BrainPartId.THALAMUS_R,
-            BrainPartId.PRIMARY_SOMATOSENSORY_S1_L,
-            BrainPartId.PRIMARY_SOMATOSENSORY_S1_R,
-            BrainPartId.PRIMARY_VISUAL_CALCARINE_V1_L,
-            BrainPartId.PRIMARY_VISUAL_CALCARINE_V1_R,
-            BrainPartId.PRIMARY_AUDITORY_HESCHL_BI,
-        }:
-            return 0.42
-        if phase == BrainActivityPhase.WERNICKE_COMPREHENSION and part in {
-            BrainPartId.WERNICKE_AREA_L,
-            BrainPartId.SUPERIOR_TEMPORAL_GYRUS_L,
-            BrainPartId.MIDDLE_TEMPORAL_GYRUS_L,
-            BrainPartId.GESCHWIND_TERRITORY_L,
-        }:
-            return 0.48
-        if phase == BrainActivityPhase.LIMBIC_HIPPOCAMPAL_INTEGRATION and system == AnatomySystem.LIMBIC_AND_MEMORY_SYSTEM:
-            return 0.40
-        if phase == BrainActivityPhase.ARCUATE_BROCA_SYNTHESIS and part in {
-            BrainPartId.ARCUATE_FASCICULUS_L,
-            BrainPartId.BROCA_PARS_OPERCULARIS_L,
-            BrainPartId.BROCA_PARS_TRIANGULARIS_L,
-            BrainPartId.INSULAR_CORTEX_L,
-        }:
-            return 0.52
-        if phase == BrainActivityPhase.MOTOR_PLANNING_BASAL_CEREBELLAR and system in {
-            AnatomySystem.BASAL_GANGLIA_AND_DIENCEPHALON,
-            AnatomySystem.BRAINSTEM_CEREBELLUM_CRANIAL_NERVES,
-        }:
-            return 0.36
-        if phase == BrainActivityPhase.CORTICOSPINAL_EXECUTION and part in {
-            BrainPartId.PRIMARY_MOTOR_CORTEX_M1_L,
-            BrainPartId.PRIMARY_MOTOR_CORTEX_M1_R,
-            BrainPartId.INTERNAL_CAPSULE_CORTICOSPINAL_L,
-            BrainPartId.INTERNAL_CAPSULE_CORTICOSPINAL_R,
-            BrainPartId.MEDULLA_OBLONGATA_PYRAMIDS,
-        }:
-            return 0.52
-        return 0.06
-
     def _paint_overlay(self, painter: QPainter) -> None:
         state = self._snapshot
         # 1. Top status legend when flow or hover is active
@@ -961,28 +864,25 @@ class GpuBrainWidget(QOpenGLWidget):
             font.setPointSize(9)
             painter.setFont(font)
             painter.setPen(QColor("#f54242"))
-            painter.drawText(QPointF(22, 28), "●  GLÓBULOS ROJOS (ERITROCITOS ARTERIALES)")
+            painter.drawText(QPointF(22, 28), "● Arterias")
+            painter.setPen(QColor("#4090f5"))
+            painter.drawText(QPointF(106, 28), "● Venas y senos")
             painter.setPen(QColor("#2eedff"))
-            painter.drawText(QPointF(305, 28), "●  IMPULSOS ELÉCTRICOS SINÁPTICOS (Na⁺/K⁺)")
-            painter.setPen(QColor("#c26bff"))
-            painter.drawText(QPointF(595, 28), "●  MODULACIÓN GABA")
+            painter.drawText(QPointF(235, 28), "● Vías neuronales")
             painter.setPen(QColor("#a8bec9"))
-            if self._hovered_element is not None:
-                message = (
-                    f"Microscopio Hover activo en: {self._hovered_element.name} · "
-                    f"Glóbulos rojos y descarga neuronal en vivo (EEG {state.cycle.dominant_eeg_hz:.0f} Hz)"
-                )
-            elif not circulation_visible(state):
-                message = "Flujo en pausa · reconstruye las 139 estructuras para conectar axones y arterias"
+            if state.explosion >= 0.035 or state.fragment_offsets:
+                message = "Vías en pausa · reconstruye la vista para continuar"
+            elif state.flow_enabled and state.beating:
+                message = f"Escena didáctica · {state.cycle.phase.value}"
             else:
-                message = f"Fase activa: {state.cycle.phase.value} · Ritmo EEG dominante: {state.cycle.dominant_eeg_hz:.0f} Hz"
+                message = "Vías esquemáticas · movimiento ilustrativo"
             painter.drawText(QPointF(22, 50), message)
             painter.restore()
 
         # 2. Live Cellular & Bioelectric Hover Microscope Card (shows animated Red Blood Cells & Firing Neurons!)
         target_element = self._hovered_element
-        if target_element is not None and state is not None:
-            self._paint_hover_microscope(painter, target_element, state)
+        if target_element is not None and state is not None and state.explosion < 0.035 and not state.fragment_offsets:
+            self._paint_hover_microscope(painter, target_element)
 
         # 3. Selected structure leader callout
         anchor = self._selected_anchor()
@@ -1054,9 +954,9 @@ class GpuBrainWidget(QOpenGLWidget):
             )
 
     def _paint_hover_microscope(
-        self, painter: QPainter, element: AnatomicalElement, state: BrainSnapshot
+        self, painter: QPainter, element: AnatomicalElement
     ) -> None:
-        """Render a live cellular & synaptic zoom lens showing moving Red Blood Cells and Firing Neurons."""
+        """Illustrate vascular transport and axonal conduction at different scales."""
         painter.save()
         box = QRectF(18.0, self.height() - 154.0, 330.0, 136.0)
         painter.setPen(QPen(QColor("#1b6d82"), 1.3))
@@ -1069,7 +969,7 @@ class GpuBrainWidget(QOpenGLWidget):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor("#22d3ee"))
-        painter.drawText(box.adjusted(12, 8, -12, -104), Qt.AlignmentFlag.AlignLeft, "MICROSCOPIO NEUROVASCULAR Y SINÁPTICO EN VIVO")
+        painter.drawText(box.adjusted(12, 8, -12, -104), Qt.AlignmentFlag.AlignLeft, "VASO Y AXÓN · ESQUEMA GENERAL")
 
         font.setBold(False)
         font.setFamily("Segoe UI")
@@ -1103,15 +1003,14 @@ class GpuBrainWidget(QOpenGLWidget):
         axon_y = box.top() + 106.0
         painter.setPen(QPen(QColor("#1e5b6e"), 2.2))
         painter.drawLine(QPointF(box.left() + 26, axon_y), QPointF(box.right() - 26, axon_y))
-        # Soma & dendrites at left and right
-        for soma_x in (box.left() + 28, box.left() + 168, box.right() - 28):
-            painter.setPen(QPen(QColor("#29b6f6"), 1.2))
-            painter.setBrush(QColor("#0a3446"))
-            painter.drawEllipse(QPointF(soma_x, axon_y), 7.5, 7.5)
-            for ang in (-0.8, -0.3, 0.3, 0.8):
-                dx = math.cos(ang) * 14.0
-                dy = math.sin(ang) * 12.0
-                painter.drawLine(QPointF(soma_x, axon_y), QPointF(soma_x - dx, axon_y + dy))
+        soma_x = box.left() + 28
+        painter.setPen(QPen(QColor("#29b6f6"), 1.2))
+        painter.setBrush(QColor("#0a3446"))
+        painter.drawEllipse(QPointF(soma_x, axon_y), 7.5, 7.5)
+        for ang in (-0.8, -0.3, 0.3, 0.8):
+            dx = math.cos(ang) * 14.0
+            dy = math.sin(ang) * 12.0
+            painter.drawLine(QPointF(soma_x, axon_y), QPointF(soma_x - dx, axon_y + dy))
 
         # Traveling action potential spikes along the axon
         for s_idx in range(4):

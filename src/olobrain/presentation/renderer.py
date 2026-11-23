@@ -66,12 +66,12 @@ class BrainSoftwareRenderer:
                 continue
             system = anatomy_system_for(mesh.part_id)
             opacity = mesh.opacity
-            if hovered_part == mesh.part_id and snapshot.explosion < 0.05 and system in {
+            if not snapshot.interior_view and hovered_part == mesh.part_id and snapshot.explosion < 0.05 and system in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
                 AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
             }:
                 opacity = 0.35
-            elif circulation_visible(snapshot) and system in {
+            elif not snapshot.interior_view and circulation_visible(snapshot) and system in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
                 AnatomySystem.MENINGES_AND_VENTRICLES,
             }:
@@ -179,18 +179,18 @@ class BrainSoftwareRenderer:
             model0 = placement_matrix(snapshot, (0.0, 0.0, 0.0), BrainPartId.THALAMUS_L, scale)
             rot0, trans0 = model0[:3, :3], model0[:3, 3]
             for route in self._routes:
-                if hovered_part is not None and not snapshot.flow_enabled:
-                    if hovered_part not in route.parts and anatomy_system_for(hovered_part) not in {
-                        anatomy_system_for(p) for p in route.parts
-                    }:
-                        continue
+                if not route.visible(snapshot, hovered_part):
+                    continue
                 pts_w = route.points @ rot0.T + trans0
                 vz = np.maximum(0.25, cam_z - pts_w[:, 2])
                 sx = (cx + (pts_w[:, 0] / vz) * fov_factor).astype(np.int32)
                 sy = (cy - (pts_w[:, 1] / vz) * fov_factor).astype(np.int32)
                 poly = np.stack([sx, sy], axis=1).reshape(-1, 1, 2)
                 if route.kind == "vascular":
-                    cv2.polylines(img, [poly], False, (180, 38, 42), 2, lineType=cv2.LINE_AA)
+                    color = (180, 38, 42) if route.arterial else (61, 142, 235)
+                    cv2.polylines(img, [poly], False, color, 2, lineType=cv2.LINE_AA)
+                    if not route.directed:
+                        continue
                     for p_idx in range(6, 96, 10):
                         px, py = int(sx[p_idx]), int(sy[p_idx])
                         # Biconcave erythrocyte disc
@@ -198,6 +198,8 @@ class BrainSoftwareRenderer:
                         cv2.ellipse(img, (px, py), (3, 2), 25, 0, 360, (135, 18, 22), -1, lineType=cv2.LINE_AA)
                 else:
                     cv2.polylines(img, [poly], False, (35, 195, 235), 1, lineType=cv2.LINE_AA)
+                    if snapshot.flow_enabled and not route.active(snapshot):
+                        continue
                     for p_idx in range(8, 95, 14):
                         px, py = int(sx[p_idx]), int(sy[p_idx])
                         cv2.circle(img, (px, py), 6, (40, 220, 255), -1, lineType=cv2.LINE_AA)
