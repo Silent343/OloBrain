@@ -342,6 +342,7 @@ class BrainSnapshot:
     grabbed_element: AnatomicalElement | None = None
     flow_enabled: bool = False
     vascular_progress: float = 0.0
+    fibers_visible: bool = False
 
 
 HeartSnapshot = BrainSnapshot
@@ -354,7 +355,7 @@ class BrainExperience:
     MAX_ZOOM = 2.35
 
     def __init__(self) -> None:
-        self._rotation = [-0.14, 0.42, -0.03]
+        self._rotation = [0.025, 1.17, -0.03]
         self._target_rotation = self._rotation.copy()
         self._zoom = self._target_zoom = 1.0
         self._explosion = self._target_explosion = 0.0
@@ -363,6 +364,7 @@ class BrainExperience:
         self._realistic = self._beating = False
         self._spatial_mode = False
         self._interior_view = False
+        self._fibers_visible = False
         self._fragment_offsets: dict[tuple[BrainPartId, str], tuple[float, float, float]] = {}
         self._grabbed_fragment: BrainPartId | None = None
         self._grabbed_element: AnatomicalElement | None = None
@@ -370,8 +372,7 @@ class BrainExperience:
         self._vascular_progress = 0.0
         self._demo_progress = 0.0
         self._visible_systems = set(AnatomySystem)
-        # Meninges start hidden so the pial cortical surface and gyri are immediately visible,
-        # just as pericardium starts hidden in OloHeart.
+        # Leave the pial surface exposed on startup.
         self._visible_systems.discard(AnatomySystem.MENINGES_AND_VENTRICLES)
 
     def select(self, part: BrainPartId, element: AnatomicalElement | None = None) -> None:
@@ -398,8 +399,19 @@ class BrainExperience:
             BrainPartId.SEPTUM_PELLUCIDUM,
             BrainPartId.DENTATE_AND_DEEP_CEREBELLAR_NUCLEI,
             BrainPartId.RETICULAR_ACTIVATING_SYSTEM_ARAS,
+            BrainPartId.CRANIAL_NERVES_I_II_SENSORY,
+            BrainPartId.CRANIAL_NERVES_III_IV_VI_OCULOMOTOR,
+            BrainPartId.CRANIAL_NERVES_V_VII_VIII_CPA,
+            BrainPartId.CRANIAL_NERVES_IX_X_XI_XII_LOWER,
         }:
             self._open_interior()
+            if self._target_explosion < .5:
+                self._fibers_visible = False
+                yaw = self._target_rotation[1]
+                if part.name.endswith(("_L", "_LEFT")) or part.name.startswith("LEFT_"):
+                    self._target_rotation[1] += math.remainder(-1.40 - yaw, math.tau)
+                elif part.name.endswith(("_R", "_RIGHT")) or part.name.startswith("RIGHT_"):
+                    self._target_rotation[1] += math.remainder(1.40 - yaw, math.tau)
 
     def focus_whole_brain(self) -> None:
         self._selected_part = None
@@ -417,6 +429,7 @@ class BrainExperience:
 
     def toggle_explosion(self) -> None:
         self._target_explosion = 0.0 if self._target_explosion > 0.5 else 1.0
+        self._fibers_visible = False
         if self._target_explosion == 0.0:
             self._fragment_offsets.clear()
             self._grabbed_fragment = None
@@ -465,6 +478,7 @@ class BrainExperience:
     def toggle_interior_view(self) -> None:
         if self._interior_view:
             self._interior_view = False
+            self._fibers_visible = False
         else:
             self._open_interior()
 
@@ -474,9 +488,17 @@ class BrainExperience:
         self._interior_view = True
         self._visible_systems.add(AnatomySystem.MENINGES_AND_VENTRICLES)
         yaw = math.remainder(self._target_rotation[1], math.tau)
-        if abs(yaw) < 0.85 and self._target_explosion < 0.5:
-            # A lateral starting angle looks through the cortical window.
-            self._target_rotation[1] += math.copysign(1.12, yaw) - yaw
+        if self._target_explosion < .5:
+            self._target_rotation[1] += math.copysign(1.40, yaw) - yaw
+            self._target_rotation[0] = .055
+
+    def toggle_fibers(self) -> None:
+        self._fibers_visible = not self._fibers_visible
+        if self._fibers_visible:
+            self._target_explosion = 0.0
+            self._fragment_offsets.clear()
+            self._open_interior()
+            self._visible_systems.add(AnatomySystem.WHITE_MATTER_CONNECTOME)
 
     def toggle_neural_flow(self) -> None:
         self._flow_enabled = not self._flow_enabled
@@ -503,12 +525,13 @@ class BrainExperience:
         self.set_system_visibility(system, system not in self._visible_systems)
 
     def reset_view(self) -> None:
-        self._target_rotation = [-0.14, 0.42, -0.03]
+        self._target_rotation = [0.025, 1.17, -0.03]
         self._target_zoom = 1.0
         self._target_explosion = 0.0
         self._selected_part = None
         self._selected_element = None
         self._interior_view = False
+        self._fibers_visible = False
         self._fragment_offsets.clear()
         self._grabbed_fragment = None
         self._grabbed_element = None
@@ -549,6 +572,7 @@ class BrainExperience:
             grabbed_element=self._grabbed_element,
             flow_enabled=self._flow_enabled,
             vascular_progress=self._vascular_progress,
+            fibers_visible=self._fibers_visible,
         )
 
     def snapshot(self) -> BrainSnapshot:

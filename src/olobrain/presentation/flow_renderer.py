@@ -103,8 +103,8 @@ class NeuralFlowRenderer:
         self.vbo = 0
         self.uniforms: dict[str, int] = {}
         self._cached_geometry: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
-        self._rbc_offsets = np.linspace(0.0, 1.0, 14, endpoint=False)
-        self._spike_offsets = np.linspace(0.0, 1.0, 10, endpoint=False)
+        self._rbc_offsets = np.linspace(0.0, 1.0, 7, endpoint=False)
+        self._spike_offsets = np.linspace(0.0, 1.0, 4, endpoint=False)
 
         for route in self.routes:
             if route.kind == "neural":
@@ -191,7 +191,10 @@ class NeuralFlowRenderer:
 
             color, line, arrow, dim = self._cached_geometry[route.key]
             points = route.points
-            lines.append(line)
+            if route.kind == "neural" and global_flow and not route.active(state) and hovered_part not in route.parts:
+                continue
+            if not state.interior_view:
+                lines.append(line)
             if not route.directed:
                 continue
             route_matches_hover = hovered_part in route.parts
@@ -211,7 +214,7 @@ class NeuralFlowRenderer:
                     indices = samples.astype(np.int32)
                     weight = (samples - indices)[:, None]
                     positions = points[indices] * (1.0 - weight) + points[np.minimum(indices + 1, 99)] * weight
-                    sizes = np.full((len(self._rbc_offsets), 1), 10.5 if route_matches_hover else 8.5, dtype=np.float32)
+                    sizes = np.full((len(self._rbc_offsets), 1), 6.5 if route_matches_hover else 4.0, dtype=np.float32)
                     rbc_particles.append(
                         np.column_stack((positions, np.tile(color, (len(self._rbc_offsets), 1)), sizes))
                     )
@@ -223,7 +226,7 @@ class NeuralFlowRenderer:
                     positions = points[indices] * (1.0 - weight) + points[np.minimum(indices + 1, 99)] * weight
                     # Add trailing axonal action potential wave-packet points behind each spike head
                     for trail_step, (trail_offset, size_px, brightness) in enumerate(
-                        ((0.0, 11.5, 1.0), (-2.2, 8.0, 0.75), (-4.4, 5.5, 0.48))
+                        ((0.0, 9.0, 1.0), (-2.2, 6.0, 0.75), (-4.4, 5.5, 0.48))
                     ):
                         t_samples = np.clip(samples + trail_offset, 0.0, 99.0)
                         t_idx = t_samples.astype(np.int32)

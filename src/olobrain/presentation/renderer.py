@@ -49,8 +49,8 @@ class BrainSoftwareRenderer:
         img[:, :, 1] = (12 + glow * 26).astype(np.uint8)
         img[:, :, 2] = (22 + glow * 38).astype(np.uint8)
 
-        scale = 1.18 * snapshot.zoom / (1.0 + snapshot.explosion * 0.42)
-        fov_factor = min(width, height) * 0.68
+        scale = 1.53 * snapshot.zoom / (1.0 + snapshot.explosion * .94)
+        fov_factor = min(width, height) * 0.98
         cam_z = 3.9
 
         light_key = np.array([-0.38, 0.65, 0.88], dtype=np.float32)
@@ -66,12 +66,7 @@ class BrainSoftwareRenderer:
                 continue
             system = anatomy_system_for(mesh.part_id)
             opacity = mesh.opacity
-            if not snapshot.interior_view and hovered_part == mesh.part_id and snapshot.explosion < 0.05 and system in {
-                AnatomySystem.CEREBRAL_CORTEX_LOBES,
-                AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
-            }:
-                opacity = 0.35
-            elif not snapshot.interior_view and circulation_visible(snapshot) and system in {
+            if not snapshot.interior_view and circulation_visible(snapshot) and system in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
                 AnatomySystem.MENINGES_AND_VENTRICLES,
             }:
@@ -123,27 +118,8 @@ class BrainSoftwareRenderer:
             if snapshot.selected_part == mesh.part_id or hovered_part == mesh.part_id:
                 base_rgb = np.minimum(255.0, base_rgb * 1.18 + np.array([12.0, 42.0, 52.0]))
 
-            # Smooth vertex-averaged sulcal & cerebellar folia shading (zero per-triangle aliasing)
-            vx_o, vy_o, vz_o = verts[:, 0], verts[:, 1], verts[:, 2]
-            if mesh.tissue and "cerebell" in mesh.element_key:
-                folia_w = np.sin((vy_o + 0.34) * 68.0)
-                v_sulcus = np.exp(-((folia_w / 0.30) ** 2))
-            elif mesh.tissue and system in {
-                AnatomySystem.CEREBRAL_CORTEX_LOBES,
-                AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
-            }:
-                wx = vx_o + 0.12 * np.sin(vy_o * 3.6 + vz_o * 3.2)
-                wy = vy_o + 0.12 * np.cos(vz_o * 3.5 - vx_o * 3.2)
-                wz = vz_o + 0.12 * np.sin(vx_o * 3.8 + vy_o * 3.4)
-                w1 = np.sin(wx * 10.5 + wy * 9.8 + 1.35 * np.cos(wz * 9.5 - wy * 8.2))
-                w2 = np.cos(wz * 10.8 - wy * 9.4 + 1.25 * np.sin(wx * 10.2 + wz * 8.8))
-                s1 = np.exp(-((w1 / 0.25) ** 2))
-                s2 = np.exp(-((w2 / 0.22) ** 2)) * (1.0 - 0.5 * s1)
-                sylvian = np.exp(-(((vy_o - (-0.08 - 0.18 * vz_o)) / 0.055) ** 2)) * (np.abs(vx_o) > 0.22) * (vz_o > -0.30) * (vz_o < 0.44)
-                v_sulcus = np.minimum(1.0, np.maximum(np.maximum(s1, s2 * 0.82), sylvian))
-            else:
-                v_sulcus = np.zeros_like(vx_o)
-            sulcus_crease = (v_sulcus[faces[:, 0]] + v_sulcus[faces[:, 1]] + v_sulcus[faces[:, 2]]) / 3.0
+            sulcus_crease = (np.asarray(mesh.recess)[faces].mean(axis=1)
+                              if mesh.recess else np.zeros(len(faces)))
 
             diff_key = np.maximum(0.0, normals @ light_key)
             diff_fill = np.maximum(0.0, normals @ light_fill)
@@ -197,9 +173,10 @@ class BrainSoftwareRenderer:
                         cv2.ellipse(img, (px, py), (6, 4), 25, 0, 360, (238, 42, 46), -1, lineType=cv2.LINE_AA)
                         cv2.ellipse(img, (px, py), (3, 2), 25, 0, 360, (135, 18, 22), -1, lineType=cv2.LINE_AA)
                 else:
-                    cv2.polylines(img, [poly], False, (35, 195, 235), 1, lineType=cv2.LINE_AA)
-                    if snapshot.flow_enabled and not route.active(snapshot):
+                    if snapshot.flow_enabled and not route.active(snapshot) and hovered_part not in route.parts:
                         continue
+                    if not snapshot.interior_view:
+                        cv2.polylines(img, [poly], False, (35, 195, 235), 1, lineType=cv2.LINE_AA)
                     for p_idx in range(8, 95, 14):
                         px, py = int(sx[p_idx]), int(sy[p_idx])
                         cv2.circle(img, (px, py), 6, (40, 220, 255), -1, lineType=cv2.LINE_AA)

@@ -5,7 +5,7 @@ Coordinates follow standard neurosurgical convention:
 - Posterior (Occipital pole) = -Z
 - Superior (Vertex) = +Y
 - Inferior (Skull base / Foramen magnum) = -Y
-- Anatomical Left (Dominant hemisphere) = +X
+- Anatomical Left = +X
 - Anatomical Right = -X
 """
 
@@ -70,6 +70,7 @@ class AnatomicalMesh:
     valve_radius: float = 0.0
     support_motion: tuple[tuple[float, ...], ...] = ()
     vertex_normals: tuple[Vec3, ...] = ()
+    recess: tuple[float, ...] = ()
 
 
 def _hex(value: str) -> tuple[int, int, int]:

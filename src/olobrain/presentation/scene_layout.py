@@ -21,6 +21,15 @@ def visible_mesh(mesh, snapshot: BrainSnapshot) -> bool:
         return False
     exploded = snapshot.explosion > 0.035
     interior = snapshot.interior_view and not exploded
+    if mesh.view == "fibers":
+        if exploded or snapshot.selected_part == mesh.part_id:
+            return True
+        if not interior:
+            return False
+        facing = "_R" if math.sin(snapshot.rotation_y) >= 0 else "_L"
+        if snapshot.fibers_visible:
+            return not mesh.part_id.name.endswith(("_L", "_R")) or mesh.part_id.name.endswith(facing)
+        return snapshot.selected_part is None and mesh.part_id == BrainPartId.CORPUS_CALLOSUM_BODY
     if mesh.view.startswith("cutaway-"):
         selected_views = _CUTAWAY_VIEWS[math.sin(snapshot.rotation_y) >= 0.0]
         if not interior or mesh.view not in selected_views:

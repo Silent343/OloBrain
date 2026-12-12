@@ -1,6 +1,6 @@
 # OloBrain — Interactive 3D Brain Atlas (139 Selectable Parts)
 
-**OloBrain** is an educational desktop atlas for exploring brain anatomy, selected neural pathways, and the major cerebral vessels. Use the catalog to select a part, separate the model into pieces, or open the deep view. The atlas uses procedural geometry and schematic animations for teaching. See the [scientific basis and validation scope](docs/scientific-basis.md).
+**OloBrain** is an educational desktop atlas for exploring brain anatomy, selected neural pathways, and the major cerebral vessels. Use the catalog to select a part, separate the model into pieces, or open the deep view. The atlas combines bundled FreeSurfer fsaverage surfaces and segmentation with illustrative fiber bundles, vessels, and animations. The 3D model works offline after installation. See the [scientific basis and validation scope](docs/scientific-basis.md).
 
 ## Requirements
 
@@ -110,8 +110,10 @@ olobrain/
 │       │   └── controller.py               # BrainController, GestureCoordinator, HandTracker protocol
 │       ├── infrastructure/                 # 3D modeling, connectome, and vision adapters
 │       │   ├── geometry.py                 # 3D mathematical primitives, Catmull-Rom splines, and meshes
-│       │   ├── sculpted_geometry.py        # Cortical folding, cerebellar folia, and dissection
-│       │   ├── brain_atlas.py              # Parametric 3D atlas of 139 regions and explosion vectors
+│       │   ├── template_geometry.py        # Template surfaces, cortical ribbon and cutaway
+│       │   ├── data/                       # Repackaged fsaverage arrays and license
+│       │   ├── fibers.py                   # White-matter bundle geometry and shared paths
+│       │   ├── brain_atlas.py              # Assembly of 139 regions and explosion vectors
 │       │   ├── circulation_geometry.py     # Schematic neural pathways and vascular flow overlays
 │       │   └── vision.py                   # Strictly private MediaPipe HandLandmarker adapter
 │       └── presentation/                   # Native Qt interface and GLSL 3.3 Core shaders
@@ -133,7 +135,7 @@ The counts below describe OloBrain's catalog. A selectable entry can represent a
 1. **Meninges, cisterns, and ventricular system (14 structures):** Convexity dura mater, *falx cerebri*, *tentorium cerebelli*, arachnoid/pia mater, left and right lateral ventricles, foramina of Monro, third ventricle, cerebral aqueduct, fourth ventricle, choroid plexus, foramina of Luschka/Magendie, and *septum pellucidum*.
 2. **Cerebral cortex: gyri and lobes (36 structures — 18 left and 18 right):** Superior, middle (DLPFC), and inferior frontal gyri (*pars orbitalis*), orbitofrontal cortex, paracentral lobule, frontal pole, superior parietal lobule, supramarginal gyrus, angular gyrus, precuneus, superior/middle/inferior temporal gyri, fusiform gyrus (VWFA/FFA), cuneus, lingual gyrus, lateral occipital cortex, and insular cortex of Reil.
 3. **Eloquent language, primary motor, and sensory areas (18 structures):** Primary motor cortex M1 (left/right precentral gyrus), premotor cortex PMA (left/right), supplementary motor area SMA (left/right), frontal eye fields FEF (left/right), Broca's area (*pars opercularis* BA 44 and *pars triangularis* BA 45), right Broca homologue, Wernicke's area (BA 22p), Geschwind territory (BA 39/40), primary somatosensory cortex S1 (left/right), transverse temporal gyri of Heschl (A1), and primary visual cortex V1 (left/right calcarine cortex).
-4. **White-matter tracts and bioelectrical connectome (16 structures):** Genu, body, and splenium of the corpus callosum; anterior white commissure; bilateral arcuate fasciculus (dorsal language pathway); bilateral superior longitudinal fasciculus (SLF); bilateral uncinate fasciculus; bilateral inferior fronto-occipital fasciculus (IFOF, ventral semantic pathway); bilateral internal capsule/corticospinal tract; and bilateral optic radiation of Gratiolet/Meyer's loop.
+4. **White-matter tracts and bioelectrical connectome (16 structures):** Genu, body, and splenium of the corpus callosum; anterior white commissure; bilateral arcuate fasciculus (dorsal language pathway); bilateral superior longitudinal fasciculus (SLF); bilateral uncinate fasciculus; bilateral inferior fronto-occipital fasciculus (IFOF); bilateral internal capsule/corticospinal tract; and bilateral optic radiation of Gratiolet/Meyer's loop.
 5. **Basal ganglia, thalamus, and diencephalon (18 structures):** Bilateral caudate nucleus, putamen, external globus pallidus (GPe), internal globus pallidus (GPi), subthalamic nucleus of Luys (STN), claustrum, dorsal thalamus, geniculate bodies (LGN/MGN), hypothalamus/infundibulum, epithalamus/pineal gland, and pituitary gland.
 6. **Limbic system and memory circuit (12 structures):** Bilateral hippocampus (Cornu Ammonis and dentate gyrus), amygdala, fornix, cingulate gyrus, parahippocampal gyrus/entorhinal cortex, mammillary bodies, and nucleus accumbens/septal nucleus.
 7. **Brainstem, cerebellum, and cranial nerves (13 structures):** Midbrain (tectum and tegmentum), cerebral peduncles and substantia nigra, pons, medulla oblongata and pyramids, ascending reticular activating system (ARAS), left and right cerebellar hemispheres, vermis/flocculonodular lobe, deep cerebellar nuclei (dentate), and cranial nerves I–II, III–IV–VI, V–VII–VIII (cerebellopontine angle), and IX–X–XI–XII (speech and tongue motor execution).
@@ -149,13 +151,14 @@ The counts below describe OloBrain's catalog. A selectable entry can represent a
 | **3D explosion view (139 parts)** | `E` key | Victory gesture (two fingers) |
 | **Move an exploded fragment** | Drag the part with the left mouse button | Pinch (thumb and index finger) |
 | **Open the lateral cutaway** | `I` key | Thumb down |
+| **Show or hide fiber bundles in the cutaway** | `T` key | Use the Fibers button |
 | **Start or pause the teaching scenes** | `R` or `Space` | Three extended fingers |
 | **Show schematic neural and vascular pathways** | `F` key | Index finger and pinky |
 | **Spatial mode without panels** | `S` key | Extended pinky |
 | **Restore anatomical view** | `Home` key | Thumb up |
 
-The cutaway opens the hemisphere facing the camera so you can inspect the ventricles, nearby nuclei, and corpus callosum. Select a tract in the catalog to reveal it. Press `F` to add the vessels and animated pathways.
+The cutaway opens the hemisphere facing the camera so you can inspect the ventricles, nearby nuclei, and corpus callosum. Press `T` to display bundles on the near side. Select a specific tract in the catalog to inspect it with surrounding structures faded. Press `F` to add the vessels and animated pathways. The fiber paths are schematic and the ventricular casts are color-coded for teaching.
 
 ## Authorship and license
 
-Developed by **Gabriel (Silent343)**. Distributed under the [MIT License](LICENSE).
+Developed by **Gabriel (Silent343)**. OloBrain code is distributed under the [MIT License](LICENSE). The modified fsaverage data files have separate terms. See the [FreeSurfer license and required notice](src/olobrain/infrastructure/data/FreeSurfer-LICENSE.txt) and [data provenance](docs/scientific-basis.md).

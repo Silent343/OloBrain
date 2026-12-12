@@ -7,6 +7,7 @@ import numpy as np
 
 from olobrain.domain.model import BrainActivityPhase as Phase, BrainPartId as I, BrainSnapshot, anatomy_system_for
 from olobrain.infrastructure.brain_atlas import VESSELS
+from olobrain.infrastructure.fibers import ARCUATE, CALLOSAL, FORNIX, MOTOR, OPTIC, centerline
 from olobrain.infrastructure.geometry import Vec3, _curve_points
 
 
@@ -65,7 +66,7 @@ def build_flow_routes() -> tuple[FlowRoute, ...]:
             "dorsal_speech_stream_left",
             Phase.ARCUATE_BROCA_SYNTHESIS,
             (I.WERNICKE_AREA_L, I.ARCUATE_FASCICULUS_L, I.BROCA_PARS_OPERCULARIS_L),
-            [(0.52, -0.08, -0.34), (0.54, 0.18, -0.36), (0.52, 0.34, -0.12), (0.50, 0.28, 0.18), (0.48, 0.14, 0.36)],
+            centerline(ARCUATE),
         ),
         _route(
             "ventral_temporal_language_left",
@@ -77,31 +78,31 @@ def build_flow_routes() -> tuple[FlowRoute, ...]:
             "thalamocortical_sensory_left",
             Phase.SENSORY_TRANSDUCTION,
             (I.THALAMUS_L, I.PRIMARY_SOMATOSENSORY_S1_L),
-            [(0.11, 0.06, -0.10), (0.22, 0.28, -0.14), (0.34, 0.56, -0.18), (0.44, 0.78, -0.18)],
+            [(.11, .06, -.10), (.237, .237, -.124), (.33, .47, -.156), (.402, .646, -.14)],
         ),
         _route(
             "thalamocortical_sensory_right",
             Phase.SENSORY_TRANSDUCTION,
             (I.THALAMUS_R, I.PRIMARY_SOMATOSENSORY_S1_R),
-            [(-0.11, 0.06, -0.10), (-0.22, 0.28, -0.14), (-0.34, 0.56, -0.18), (-0.44, 0.78, -0.18)],
+            [(-.11, .06, -.10), (-.237, .237, -.124), (-.33, .47, -.156), (-.402, .646, -.14)],
         ),
         _route(
             "optic_radiation_left",
             Phase.SENSORY_TRANSDUCTION,
             (I.GENICULATE_BODIES_LGN_MGN, I.OPTIC_RADIATION_MEYER_LOOP_L, I.PRIMARY_VISUAL_CALCARINE_V1_L),
-            [(0.18, -0.06, -0.20), (0.34, -0.18, 0.04), (0.38, -0.16, -0.32), (0.26, -0.08, -0.66), (0.12, 0.0, -0.88)],
+            centerline(OPTIC),
         ),
         _route(
             "optic_radiation_right",
             Phase.SENSORY_TRANSDUCTION,
             (I.GENICULATE_BODIES_LGN_MGN, I.OPTIC_RADIATION_MEYER_LOOP_R, I.PRIMARY_VISUAL_CALCARINE_V1_R),
-            [(-0.18, -0.06, -0.20), (-0.34, -0.18, 0.04), (-0.38, -0.16, -0.32), (-0.26, -0.08, -0.66), (-0.12, 0.0, -0.88)],
+            centerline(OPTIC, -1),
         ),
         _route(
             "papez_memory_circuit_left",
             Phase.LIMBIC_HIPPOCAMPAL_INTEGRATION,
             (I.HIPPOCAMPUS_L, I.FORNIX_L, I.MAMMILLARY_BODIES, I.THALAMUS_L, I.CINGULATE_GYRUS_L),
-            [(0.28, -0.22, -0.08), (0.22, -0.02, -0.32), (0.04, 0.22, -0.02), (0.02, -0.14, 0.02), (0.08, 0.08, -0.04), (0.07, 0.44, 0.12)],
+            [(.28, -.205, -.07), *centerline(FORNIX), (.08, .066, .014), (.07, .388, .12)],
         ),
     ))
 
@@ -111,25 +112,25 @@ def build_flow_routes() -> tuple[FlowRoute, ...]:
             "corticospinal_pyramidal_left",
             Phase.CORTICOSPINAL_EXECUTION,
             (I.PRIMARY_MOTOR_CORTEX_M1_L, I.INTERNAL_CAPSULE_CORTICOSPINAL_L, I.MEDULLA_OBLONGATA_PYRAMIDS),
-            [(0.34, 0.74, -0.04), (0.26, 0.36, -0.04), (0.20, 0.06, -0.04), (0.12, -0.32, -0.10), (0.04, -0.82, -0.18), (-0.04, -1.08, -0.24)],
+            centerline(MOTOR),
         ),
         _route(
             "corticospinal_pyramidal_right",
             Phase.CORTICOSPINAL_EXECUTION,
             (I.PRIMARY_MOTOR_CORTEX_M1_R, I.INTERNAL_CAPSULE_CORTICOSPINAL_R, I.MEDULLA_OBLONGATA_PYRAMIDS),
-            [(-0.34, 0.74, -0.04), (-0.26, 0.36, -0.04), (-0.20, 0.06, -0.04), (-0.12, -0.32, -0.10), (-0.04, -0.82, -0.18), (0.04, -1.08, -0.24)],
+            centerline(MOTOR, -1),
         ),
         _route(
             "corticobulbar_speech_execution",
             Phase.CORTICOSPINAL_EXECUTION,
             (I.BROCA_PARS_OPERCULARIS_L, I.PRIMARY_MOTOR_CORTEX_M1_L, I.CRANIAL_NERVES_IX_X_XI_XII_LOWER),
-            [(0.48, 0.14, 0.34), (0.46, 0.24, -0.02), (0.20, 0.04, -0.02), (0.08, -0.52, -0.14), (0.12, -0.84, -0.16)],
+            [(.49, .15, .325), (.52, .23, .13), (.20, .04, -.02), (.075, -.31, -.115), (.054, -.54, -.234)],
         ),
         _route(
             "cerebellar_dentatothalamocortical_loop",
             Phase.MOTOR_PLANNING_BASAL_CEREBELLAR,
             (I.CEREBELLAR_HEMISPHERE_R, I.DENTATE_AND_DEEP_CEREBELLAR_NUCLEI, I.THALAMUS_L, I.PRIMARY_MOTOR_CORTEX_M1_L),
-            [(-0.34, -0.58, -0.62), (-0.12, -0.54, -0.48), (0.0, -0.26, -0.18), (0.11, 0.06, -0.10), (0.34, 0.68, -0.04)],
+            [(-.34, -.44, -.58), (-.12, -.36, -.50), (-.055, -.235, -.24), (0, -.155, -.16), (.11, .06, -.10), (.34, .645, -.052)],
         ),
         _route(
             "basal_ganglia_direct_motor_loop",
@@ -141,7 +142,7 @@ def build_flow_routes() -> tuple[FlowRoute, ...]:
             "transcallosal_motor_sync",
             Phase.MOTOR_PLANNING_BASAL_CEREBELLAR,
             (I.PRIMARY_MOTOR_CORTEX_M1_L, I.CORPUS_CALLOSUM_BODY, I.PRIMARY_MOTOR_CORTEX_M1_R),
-            [(0.42, 0.64, -0.04), (0.18, 0.38, 0.0), (0.0, 0.38, 0.0), (-0.18, 0.38, 0.0), (-0.42, 0.64, -0.04)],
+            [*reversed(centerline(CALLOSAL)), (0, .29, .073), *centerline(CALLOSAL, -1)],
         ),
     ))
 

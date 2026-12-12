@@ -1,29 +1,19 @@
-"""Procedural cerebral hemispheres, deep structures, posterior fossa, and major vessels."""
+"""Template cerebral hemispheres, deep structures, posterior fossa, and major vessels."""
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 
 from olobrain.domain.model import BrainPartId as I, build_anatomy_catalog
 from olobrain.infrastructure.geometry import AnatomicalMesh, Vec3, _ellipsoid, _tube
-from olobrain.infrastructure.sculpted_geometry import (
-    _shell,
-    build_foliated_cerebellum_hemisphere,
-    build_seamless_cortical_hemisphere,
-)
+from olobrain.infrastructure.template_geometry import cortex, deep_structures, dura
+from olobrain.infrastructure.fibers import bundles
 
 NAMES: dict[I, str] = {part.identifier: part.display_name for part in build_anatomy_catalog()}
 
 # Lifelike biological palettes (analysis_color, realistic_color)
 MENINGES_COL = ("#56a8b8", "#dfd0c2")
 VENTRICLE_COL = ("#2ccce4", "#6ccad8")
-CHOROID_COL = ("#e06878", "#c95862")
-INSULA_CORTEX = ("#42a5f5", "#d4887c")
-
-WHITE_MATTER = ("#80deea", "#f2e7da")
-ASSOCIATION_TRACT = ("#4dd0e1", "#ece0d0")
-PROJECTION_TRACT = ("#00acc1", "#e9dac6")
 
 STRIATUM_COL = ("#5c9ce6", "#c87f75")
 PALLIDUM_COL = ("#64b5f6", "#d1a496")
@@ -31,10 +21,8 @@ THALAMUS_COL = ("#4fc3f7", "#cc887c")
 ENDOCRINE_COL = ("#7986cb", "#d67c74")
 
 LIMBIC_COL = ("#26a69a", "#d68e7b")
-HIPPO_COL = ("#00bfa5", "#db957f")
 
 BRAINSTEM_COL = ("#4db6ac", "#ae8272")
-PONS_COL = ("#7bcaba", "#cb9b81")
 MEDULLA_COL = ("#4e9c9d", "#ba957d")
 CEREBELLUM_COL = ("#2698a6", "#c97e72")
 CRANIAL_NERVE_COL = ("#ffd54f", "#f0d88c")
@@ -45,7 +33,7 @@ VENOUS_COL = ("#448aff", "#3868b4")
 # Schematic vessel centerlines shared by the meshes and the flow overlay.
 VENOUS_CONFLUENCE = (0.0, -0.16, -0.88)
 GALEN_STRAIGHT_JUNCTION = (0.0, 0.04, -0.38)
-VERTEBROBASILAR_JUNCTION = (0.0, -0.72, -0.12)
+VERTEBROBASILAR_JUNCTION = (0.0, -0.482, -0.104)
 MCA_DIVISION = (0.44, -0.02, 0.08)
 
 VESSELS = (
@@ -73,13 +61,13 @@ VESSELS = (
       (-0.58, 0.14, -0.06), (-0.56, 0.34, -0.26))),
     (I.BASILAR_AND_VERTEBRAL_ARTERIES, "basilar_and_vertebral_arteries", NAMES[I.BASILAR_AND_VERTEBRAL_ARTERIES], 0.017, ARTERIAL_COL,
      Vec3(0.0, -0.76, 0.48),
-     (VERTEBROBASILAR_JUNCTION, (0.0, -0.64, -0.06), (0.0, -0.40, 0.02), (0.0, -0.22, 0.04))),
+     (VERTEBROBASILAR_JUNCTION, (0.0, -0.395, -0.018), (0.0, -0.29, 0.01), (0.0, -0.22, 0.04))),
     (I.BASILAR_AND_VERTEBRAL_ARTERIES, "vertebral_artery_l", NAMES[I.BASILAR_AND_VERTEBRAL_ARTERIES], 0.012, ARTERIAL_COL,
      Vec3(0.0, -0.76, 0.48),
-     ((0.10, -0.94, -0.22), (0.08, -0.82, -0.16), VERTEBROBASILAR_JUNCTION)),
+     ((0.10, -0.73, -0.31), (0.08, -0.616, -0.212), VERTEBROBASILAR_JUNCTION)),
     (I.BASILAR_AND_VERTEBRAL_ARTERIES, "vertebral_artery_r", NAMES[I.BASILAR_AND_VERTEBRAL_ARTERIES], 0.012, ARTERIAL_COL,
      Vec3(0.0, -0.76, 0.48),
-     ((-0.10, -0.94, -0.22), (-0.08, -0.82, -0.16), VERTEBROBASILAR_JUNCTION)),
+     ((-0.10, -0.73, -0.31), (-0.08, -0.616, -0.212), VERTEBROBASILAR_JUNCTION)),
     (I.POSTERIOR_CEREBRAL_ARTERY_PCA_L, "posterior_cerebral_artery_pca_l", NAMES[I.POSTERIOR_CEREBRAL_ARTERY_PCA_L], 0.014, ARTERIAL_COL,
      Vec3(0.48, -0.32, -0.74),
      ((0.0, -0.22, 0.04), (0.14, -0.21, -0.04), (0.20, -0.18, -0.24), (0.16, -0.08, -0.56), (0.10, 0.02, -0.84))),
@@ -94,7 +82,7 @@ VESSELS = (
      ((-0.15, -0.15, 0.16), (-0.17, -0.19, 0.07), (-0.14, -0.21, -0.04))),
     (I.SUPERIOR_SAGITTAL_AND_STRAIGHT_SINUS, "superior_sagittal_sinus", NAMES[I.SUPERIOR_SAGITTAL_AND_STRAIGHT_SINUS], 0.016, VENOUS_COL,
      Vec3(0.0, 1.08, -0.28),
-     ((0.0, 0.24, 0.88), (0.0, 0.78, 0.50), (0.0, 0.90, 0.0), (0.0, 0.74, -0.58), (0.0, 0.14, -0.96), VENOUS_CONFLUENCE)),
+     ((0.0, 0.27, 0.887), (0.0, 0.697, 0.49), (0.0, 0.858, -0.065), (0.0, 0.713, -0.514), (0.0, 0.41, -0.822), (0.0, 0.14, -0.963), VENOUS_CONFLUENCE)),
     (I.SUPERIOR_SAGITTAL_AND_STRAIGHT_SINUS, "straight_sinus", NAMES[I.SUPERIOR_SAGITTAL_AND_STRAIGHT_SINUS], 0.013, VENOUS_COL,
      Vec3(0.0, 1.08, -0.28),
      (GALEN_STRAIGHT_JUNCTION, (0.0, -0.06, -0.62), VENOUS_CONFLUENCE)),
@@ -127,21 +115,11 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
     # =========================================================================
     # 1. MENINGES, CISTERNS & VENTRICULAR SYSTEM (14 structures)
     # =========================================================================
-    for section in (False, True):
-        dura = _shell(
-            I.DURA_MATER_CONVEXITY,
-            Vec3(0.0, 0.14, -0.02),
-            Vec3(0.84, 0.82, 1.08),
-            0.018,
-            MENINGES_COL,
-            Vec3(0.0, 1.18, 0.15),
-            section=section,
-            default_visible=False,
-            opacity=0.42 if section else 0.20,
-            element_key=I.DURA_MATER_CONVEXITY.value,
-            element_name=NAMES[I.DURA_MATER_CONVEXITY],
-        )
-        meshes.append(dura)
+    meshes.extend(dura(NAMES))
+    meshes.extend(cortex("L", NAMES))
+    meshes.extend(cortex("R", NAMES))
+    meshes.extend(deep_structures(NAMES))
+    meshes.extend(bundles(NAMES))
 
     meshes.append(_owned(
         _ellipsoid(I.FALX_CEREBRI, Vec3(0.0, 0.38, 0.02), Vec3(0.010, 0.38, 0.86),
@@ -159,71 +137,33 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
         I.ARACHNOID_PIA_MATER,
     ))
 
-    # Cast of the CSF spaces: frontal horn, body, atrium and temporal horn, with a posterior branch.
-    atrium = (0.17, 0.10, -0.38)
-    for side, part in ((1, I.LEFT_LATERAL_VENTRICLE), (-1, I.RIGHT_LATERAL_VENTRICLE)):
-        exp = Vec3(side * 0.36, 0.40, 0.12)
-        for path, profile in (
-            (((0.105, 0.16, 0.37), (0.108, 0.21, 0.24), (0.116, 0.24, 0.04),
-              (0.15, 0.19, -0.23), atrium, (0.23, -0.09, -0.33),
-              (0.27, -0.19, -0.14), (0.26, -0.20, 0.10)), (0.4, 1.1, 0.70, 0.68, 1.15, 0.75, 0.66, 0.28)),
-            ((atrium, (0.17, 0.12, -0.50), (0.155, 0.13, -0.60), (0.13, 0.15, -0.67)),
-             (0.75, 0.65, 0.44, 0.17)),
-        ):
-            meshes.append(_owned(
-                _tube(part, [Vec3(side * x, y, z) for x, y, z in path], 0.055,
-                      VENTRICLE_COL, exp, 22, curve_steps=8, cross_section=(1.05, 0.69), radius_profile=profile),
-                part,
-            ))
     meshes.append(_owned(
-        _tube(I.FORAMEN_OF_MONRO_LEFT, [Vec3(0.08, 0.12, 0.12), Vec3(0.015, 0.06, 0.08)],
+        _tube(I.FORAMEN_OF_MONRO_LEFT, [Vec3(0.055, 0.085, 0.129), Vec3(0.015, 0.023, 0.104)],
               0.018, VENTRICLE_COL, Vec3(0.20, 0.28, 0.26), 10, False, True),
         I.FORAMEN_OF_MONRO_LEFT,
     ))
     meshes.append(_owned(
-        _tube(I.FORAMEN_OF_MONRO_RIGHT, [Vec3(-0.08, 0.12, 0.12), Vec3(-0.015, 0.06, 0.08)],
+        _tube(I.FORAMEN_OF_MONRO_RIGHT, [Vec3(-0.055, 0.085, 0.129), Vec3(-0.015, 0.023, 0.104)],
               0.018, VENTRICLE_COL, Vec3(-0.20, 0.28, 0.26), 10, False, True),
         I.FORAMEN_OF_MONRO_RIGHT,
     ))
-    meshes.append(_owned(
-        _ellipsoid(I.THIRD_VENTRICLE, Vec3(0.0, 0.02, 0.0), Vec3(0.022, 0.10, 0.15),
-                   VENTRICLE_COL, Vec3(0.0, 0.26, 0.34), 14, 18, False, True),
-        I.THIRD_VENTRICLE,
-    ))
-    fourth_rostral_tip = Vec3(0.0, -0.278, -0.205)
+    fourth_rostral_tip = Vec3(-.01, -.158, -.244)
     meshes.append(_owned(
         _tube(I.CEREBRAL_AQUEDUCT_SYLVIUS,
-              [Vec3(0.0, -0.06, -0.10), Vec3(0.0, -0.17, -0.175), fourth_rostral_tip],
+              [Vec3(-.01, -.052, -.105), Vec3(-.01, -.11, -.198), fourth_rostral_tip],
               0.013, VENTRICLE_COL, Vec3(0.0, -0.16, -0.44), 10, False, True),
         I.CEREBRAL_AQUEDUCT_SYLVIUS,
     ))
     meshes.append(_owned(
-        _tube(I.FOURTH_VENTRICLE, [fourth_rostral_tip, Vec3(0.0, -0.344, -0.202),
-                                  Vec3(0.0, -0.395, -0.245), Vec3(0.0, -0.482, -0.228)],
-              0.061, VENTRICLE_COL, Vec3(0.0, -0.46, -0.54), 20, curve_steps=8,
-              cross_section=(0.98, 0.58), radius_profile=(0.18, 0.64, 1.0, 0.12)),
-        I.FOURTH_VENTRICLE,
-    ))
-    for side in (-1, 1):
-        part = I.CHOROID_PLEXUS_LATERAL
-        meshes.append(_owned(
-            _tube(part, [Vec3(side * 0.095, 0.218, 0.13), Vec3(side * 0.112, 0.212, -0.025),
-                         Vec3(side * 0.133, 0.165, -0.24), Vec3(side * 0.175, 0.083, -0.354),
-                         Vec3(side * 0.228, -0.070, -0.325), Vec3(side * 0.250, -0.158, -0.17)],
-                  0.012, CHOROID_COL, Vec3(0.0, 0.42, -0.12), 14, True, gyral_bump=0.22,
-                  cross_section=(0.82, 1.22), radius_profile=(0.40, 0.75, 0.9, 1.25, 0.82, 0.40)),
-            part,
-        ))
-    meshes.append(_owned(
         _tube(I.FORAMINA_LUSCHKA_MAGENDIE,
-              [Vec3(0.0, -0.45, -0.25), Vec3(0.0, -0.48, -0.269)],
+              [Vec3(0.0, -0.49, -0.376), Vec3(0.0, -0.535, -0.405)],
               0.012, VENTRICLE_COL, Vec3(0.0, -0.68, -0.58), 10, False, False),
         I.FORAMINA_LUSCHKA_MAGENDIE,
     ))
     for side in (-1, 1):
         part = I.FORAMINA_LUSCHKA_MAGENDIE
         meshes.append(_owned(
-            _tube(part, [Vec3(side * 0.041, -0.398, -0.245), Vec3(side * 0.082, -0.416, -0.246)],
+            _tube(part, [Vec3(side * 0.077, -0.382, -0.361), Vec3(side * 0.132, -0.409, -0.345)],
                   0.011, VENTRICLE_COL, Vec3(0.0, -0.68, -0.58), 10, False, False),
             part,
         ))
@@ -234,112 +174,8 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
     ))
 
     # =========================================================================
-    # 2 & 3. SEAMLESS CORTICAL HEMISPHERES (52 surface parcels + 2 deep Insulae = 54)
-    # =========================================================================
-    meshes.extend(build_seamless_cortical_hemisphere(1.0, NAMES))
-    meshes.extend(build_seamless_cortical_hemisphere(-1.0, NAMES))
-
-    # Deep Insular Cortex (Island of Reil) tucked inside the Sylvian cleft bilaterally
-    meshes.append(_owned(
-        _ellipsoid(I.INSULAR_CORTEX_L, Vec3(0.36, 0.04, 0.08), Vec3(0.042, 0.14, 0.22),
-                   INSULA_CORTEX, Vec3(0.66, 0.06, 0.14), 18, 24, True, True, gyral_freq=7.0),
-        I.INSULAR_CORTEX_L,
-    ))
-    meshes.append(_owned(
-        _ellipsoid(I.INSULAR_CORTEX_R, Vec3(-0.36, 0.04, 0.08), Vec3(0.042, 0.14, 0.22),
-                   INSULA_CORTEX, Vec3(-0.66, 0.06, 0.14), 18, 24, True, True, gyral_freq=7.0),
-        I.INSULAR_CORTEX_R,
-    ))
-
-    # =========================================================================
-    # 4. WHITE MATTER TRACTS & BIOELECTRICAL CONNECTOME (16 structures)
-    # =========================================================================
-    # Continuous midline commissure over the lateral ventricles.
-    genu_body = Vec3(0.0, 0.325, 0.26)
-    body_splenium = Vec3(0.0, 0.275, -0.26)
-    callosal_specs = (
-        (I.CORPUS_CALLOSUM_GENU, Vec3(0.0, 0.54, 0.64),
-         [Vec3(0.0, 0.13, 0.34), Vec3(0.0, 0.20, 0.405), Vec3(0.0, 0.29, 0.38), genu_body],
-         (0.28, 0.77, 1.22, 0.82)),
-        (I.CORPUS_CALLOSUM_BODY, Vec3(0.0, 0.64, 0.04),
-         [genu_body, Vec3(0.0, 0.34, 0.09), Vec3(0.0, 0.32, -0.10), body_splenium],
-         (0.82, 0.67, 0.64, 0.80)),
-        (I.CORPUS_CALLOSUM_SPLENIUM, Vec3(0.0, 0.52, -0.64),
-         [body_splenium, Vec3(0.0, 0.245, -0.34), Vec3(0.0, 0.20, -0.39), Vec3(0.0, 0.155, -0.36)],
-         (0.80, 1.35, 1.08, 0.42)),
-    )
-    for part_id, exp, path, profile in callosal_specs:
-        meshes.append(_owned(
-            _tube(part_id, path, 0.036, WHITE_MATTER, exp, 20, True, curve_steps=9,
-                  cross_section=(2.45, 0.70), radius_profile=profile),
-            part_id,
-        ))
-
-    tract_specs = (
-        (I.ANTERIOR_COMMISSURE, WHITE_MATTER, 0.018, Vec3(0.0, 0.06, 0.54),
-         [Vec3(-0.24, -0.05, 0.10), Vec3(-0.10, 0.01, 0.15), Vec3(0.0, 0.02, 0.16),
-          Vec3(0.10, 0.01, 0.15), Vec3(0.24, -0.05, 0.10)]),
-        (I.ARCUATE_FASCICULUS_L, ASSOCIATION_TRACT, 0.032, Vec3(0.72, 0.32, 0.10),
-         [Vec3(0.42, -0.06, -0.28), Vec3(0.44, 0.16, -0.30), Vec3(0.42, 0.28, -0.08),
-          Vec3(0.40, 0.24, 0.16), Vec3(0.38, 0.12, 0.30)]),
-        (I.ARCUATE_FASCICULUS_R, ASSOCIATION_TRACT, 0.030, Vec3(-0.72, 0.32, 0.10),
-         [Vec3(-0.42, -0.06, -0.28), Vec3(-0.44, 0.16, -0.30), Vec3(-0.42, 0.28, -0.08),
-          Vec3(-0.40, 0.24, 0.16), Vec3(-0.38, 0.12, 0.30)]),
-        (I.SUPERIOR_LONGITUDINAL_FASCICULUS_L, ASSOCIATION_TRACT, 0.028, Vec3(0.68, 0.52, 0.04),
-         [Vec3(0.36, 0.40, -0.38), Vec3(0.38, 0.44, -0.10), Vec3(0.36, 0.40, 0.18), Vec3(0.32, 0.32, 0.40)]),
-        (I.SUPERIOR_LONGITUDINAL_FASCICULUS_R, ASSOCIATION_TRACT, 0.030, Vec3(-0.68, 0.52, 0.04),
-         [Vec3(-0.36, 0.40, -0.38), Vec3(-0.38, 0.44, -0.10), Vec3(-0.36, 0.40, 0.18), Vec3(-0.32, 0.32, 0.40)]),
-        (I.UNCINATE_FASCICULUS_L, ASSOCIATION_TRACT, 0.024, Vec3(0.60, -0.22, 0.54),
-         [Vec3(0.32, -0.24, 0.28), Vec3(0.28, -0.12, 0.20), Vec3(0.24, -0.04, 0.32), Vec3(0.20, -0.08, 0.52)]),
-        (I.UNCINATE_FASCICULUS_R, ASSOCIATION_TRACT, 0.024, Vec3(-0.60, -0.22, 0.54),
-         [Vec3(-0.32, -0.24, 0.28), Vec3(-0.28, -0.12, 0.20), Vec3(-0.24, -0.04, 0.32), Vec3(-0.20, -0.08, 0.52)]),
-        (I.INFERIOR_FRONTO_OCCIPITAL_FASCICULUS_L, ASSOCIATION_TRACT, 0.026, Vec3(0.64, -0.08, -0.16),
-         [Vec3(0.24, -0.06, -0.66), Vec3(0.30, -0.08, -0.28), Vec3(0.28, -0.03, 0.06),
-          Vec3(0.26, 0.05, 0.36), Vec3(0.22, 0.10, 0.56)]),
-        (I.INFERIOR_FRONTO_OCCIPITAL_FASCICULUS_R, ASSOCIATION_TRACT, 0.026, Vec3(-0.64, -0.08, -0.16),
-         [Vec3(-0.24, -0.06, -0.66), Vec3(-0.30, -0.08, -0.28), Vec3(-0.28, -0.03, 0.06),
-          Vec3(-0.26, 0.05, 0.36), Vec3(-0.22, 0.10, 0.56)]),
-        (I.INTERNAL_CAPSULE_CORTICOSPINAL_L, PROJECTION_TRACT, 0.032, Vec3(0.44, 0.12, -0.06),
-         [Vec3(0.28, 0.58, -0.04), Vec3(0.22, 0.30, -0.04), Vec3(0.17, 0.04, -0.04),
-          Vec3(0.10, -0.22, -0.08), Vec3(0.04, -0.52, -0.12), Vec3(0.02, -0.78, -0.15)]),
-        (I.INTERNAL_CAPSULE_CORTICOSPINAL_R, PROJECTION_TRACT, 0.032, Vec3(-0.44, 0.12, -0.06),
-         [Vec3(-0.28, 0.58, -0.04), Vec3(-0.22, 0.30, -0.04), Vec3(-0.17, 0.04, -0.04),
-          Vec3(-0.10, -0.22, -0.08), Vec3(-0.04, -0.52, -0.12), Vec3(-0.02, -0.78, -0.15)]),
-        (I.OPTIC_RADIATION_MEYER_LOOP_L, PROJECTION_TRACT, 0.024, Vec3(0.54, -0.16, -0.50),
-         [Vec3(0.16, -0.05, -0.14), Vec3(0.28, -0.15, 0.04), Vec3(0.32, -0.14, -0.28),
-          Vec3(0.22, -0.06, -0.56), Vec3(0.12, 0.0, -0.76)]),
-        (I.OPTIC_RADIATION_MEYER_LOOP_R, PROJECTION_TRACT, 0.024, Vec3(-0.54, -0.16, -0.50),
-         [Vec3(-0.16, -0.05, -0.14), Vec3(-0.28, -0.15, 0.04), Vec3(-0.32, -0.14, -0.28),
-          Vec3(-0.22, -0.06, -0.56), Vec3(-0.12, 0.0, -0.76)]),
-    )
-    for part_id, col, rad, exp, path in tract_specs:
-        meshes.append(_owned(
-            _tube(part_id, path, rad * 0.75, col, exp, 18, True, False, curve_steps=8,
-                  cross_section=(0.70, 1.35), radius_profile=(0.38, *((1.0,) * (len(path) - 2)), 0.38)),
-            part_id,
-        ))
-
-    # =========================================================================
-    # 5. BASAL GANGLIA, THALAMUS & DIENCEPHALON (18 structures)
-    # =========================================================================
-    meshes.append(_owned(
-        _tube(I.CAUDATE_NUCLEUS_L,
-              [Vec3(0.11, 0.12, 0.28), Vec3(0.13, 0.22, 0.10), Vec3(0.15, 0.16, -0.16),
-               Vec3(0.20, 0.02, -0.24), Vec3(0.23, -0.14, -0.05)],
-              0.040, STRIATUM_COL, Vec3(0.40, 0.30, 0.22), 16, True, True, taper=0.45),
-        I.CAUDATE_NUCLEUS_L,
-    ))
-    meshes.append(_owned(
-        _tube(I.CAUDATE_NUCLEUS_R,
-              [Vec3(-0.11, 0.12, 0.28), Vec3(-0.13, 0.22, 0.10), Vec3(-0.15, 0.16, -0.16),
-               Vec3(-0.20, 0.02, -0.24), Vec3(-0.23, -0.14, -0.05)],
-              0.040, STRIATUM_COL, Vec3(-0.40, 0.30, 0.22), 16, True, True, taper=0.45),
-        I.CAUDATE_NUCLEUS_R,
-    ))
-
+    # Small nuclei without separate templates use schematic shapes.
     nuclei_ellipsoids = (
-        (I.PUTAMEN_L, Vec3(0.24, 0.03, 0.06), Vec3(0.058, 0.10, 0.15), STRIATUM_COL, Vec3(0.52, 0.08, 0.16)),
-        (I.PUTAMEN_R, Vec3(-0.24, 0.03, 0.06), Vec3(0.058, 0.10, 0.15), STRIATUM_COL, Vec3(-0.52, 0.08, 0.16)),
         (I.GLOBUS_PALLIDUS_EXTERNUS_L, Vec3(0.19, 0.02, 0.04), Vec3(0.042, 0.078, 0.11), PALLIDUM_COL, Vec3(0.44, 0.04, 0.10)),
         (I.GLOBUS_PALLIDUS_EXTERNUS_R, Vec3(-0.19, 0.02, 0.04), Vec3(0.042, 0.078, 0.11), PALLIDUM_COL, Vec3(-0.44, 0.04, 0.10)),
         (I.GLOBUS_PALLIDUS_INTERNUS_L, Vec3(0.15, -0.01, 0.02), Vec3(0.034, 0.062, 0.088), PALLIDUM_COL, Vec3(0.38, -0.02, 0.06)),
@@ -348,9 +184,8 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
         (I.SUBTHALAMIC_NUCLEUS_STN_R, Vec3(-0.10, -0.08, -0.04), Vec3(0.030, 0.022, 0.042), PALLIDUM_COL, Vec3(-0.30, -0.14, 0.02)),
         (I.CLAUSTRUM_L, Vec3(0.31, 0.03, 0.05), Vec3(0.014, 0.11, 0.17), STRIATUM_COL, Vec3(0.60, 0.06, 0.12)),
         (I.CLAUSTRUM_R, Vec3(-0.31, 0.03, 0.05), Vec3(0.014, 0.11, 0.17), STRIATUM_COL, Vec3(-0.60, 0.06, 0.12)),
-        (I.THALAMUS_L, Vec3(0.09, 0.05, -0.08), Vec3(0.080, 0.10, 0.15), THALAMUS_COL, Vec3(0.28, 0.12, -0.16)),
-        (I.THALAMUS_R, Vec3(-0.09, 0.05, -0.08), Vec3(0.080, 0.10, 0.15), THALAMUS_COL, Vec3(-0.28, 0.12, -0.16)),
-        (I.GENICULATE_BODIES_LGN_MGN, Vec3(0.0, -0.03, -0.20), Vec3(0.16, 0.038, 0.048), THALAMUS_COL, Vec3(0.0, -0.06, -0.42)),
+        (I.GENICULATE_BODIES_LGN_MGN, Vec3(0.21, -0.049, -0.16), Vec3(0.048, 0.031, 0.038), THALAMUS_COL, Vec3(0.0, -0.06, -0.42)),
+        (I.GENICULATE_BODIES_LGN_MGN, Vec3(-0.21, -0.049, -0.16), Vec3(0.048, 0.031, 0.038), THALAMUS_COL, Vec3(0.0, -0.06, -0.42)),
         (I.HYPOTHALAMUS_AND_PITUITARY_STALK, Vec3(0.0, -0.10, 0.08), Vec3(0.052, 0.068, 0.078), ENDOCRINE_COL, Vec3(0.0, -0.26, 0.32)),
         (I.EPITHALAMUS_PINEAL_GLAND, Vec3(0.0, 0.03, -0.24), Vec3(0.034, 0.034, 0.044), ENDOCRINE_COL, Vec3(0.0, 0.10, -0.50)),
         (I.PITUITARY_GLAND_HYPOPHYSIS, Vec3(0.0, -0.20, 0.14), Vec3(0.044, 0.038, 0.044), ENDOCRINE_COL, Vec3(0.0, -0.44, 0.42)),
@@ -359,55 +194,15 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
         meshes.append(_owned(_ellipsoid(part_id, center, radii, col, exp, 16, 22, True, True), part_id))
 
     # =========================================================================
-    # 6. LIMBIC SYSTEM & MEMORY CIRCUIT (12 structures)
-    # =========================================================================
-    limbic_tubes = (
-        (I.HIPPOCAMPUS_L, HIPPO_COL, 0.042, Vec3(0.50, -0.26, -0.14),
-         [Vec3(0.23, -0.20, 0.06), Vec3(0.25, -0.18, -0.08), Vec3(0.23, -0.12, -0.22), Vec3(0.18, -0.02, -0.28)]),
-        (I.HIPPOCAMPUS_R, HIPPO_COL, 0.042, Vec3(-0.50, -0.26, -0.14),
-         [Vec3(-0.23, -0.20, 0.06), Vec3(-0.25, -0.18, -0.08), Vec3(-0.23, -0.12, -0.22), Vec3(-0.18, -0.02, -0.28)]),
-        (I.FORNIX_L, LIMBIC_COL, 0.020, Vec3(0.22, 0.32, -0.04),
-         [Vec3(0.18, -0.02, -0.28), Vec3(0.12, 0.14, -0.20), Vec3(0.03, 0.18, -0.02),
-          Vec3(0.025, 0.08, 0.12), Vec3(0.025, -0.10, 0.02)]),
-        (I.FORNIX_R, LIMBIC_COL, 0.020, Vec3(-0.22, 0.32, -0.04),
-         [Vec3(-0.18, -0.02, -0.28), Vec3(-0.12, 0.14, -0.20), Vec3(-0.03, 0.18, -0.02),
-          Vec3(-0.025, 0.08, 0.12), Vec3(-0.025, -0.10, 0.02)]),
-        (I.CINGULATE_GYRUS_L, LIMBIC_COL, 0.048, Vec3(0.20, 0.58, 0.06),
-         [Vec3(0.055, 0.06, 0.42), Vec3(0.055, 0.32, 0.48), Vec3(0.055, 0.40, 0.10),
-          Vec3(0.055, 0.36, -0.28), Vec3(0.065, 0.14, -0.42)]),
-        (I.CINGULATE_GYRUS_R, LIMBIC_COL, 0.048, Vec3(-0.20, 0.58, 0.06),
-         [Vec3(-0.055, 0.06, 0.42), Vec3(-0.055, 0.32, 0.48), Vec3(-0.055, 0.40, 0.10),
-          Vec3(-0.055, 0.36, -0.28), Vec3(-0.065, 0.14, -0.42)]),
-        (I.PARAHIPPOCAMPAL_ENTORHINAL_L, LIMBIC_COL, 0.044, Vec3(0.44, -0.38, -0.12),
-         [Vec3(0.20, -0.26, 0.12), Vec3(0.22, -0.26, -0.08), Vec3(0.18, -0.22, -0.30)]),
-        (I.PARAHIPPOCAMPAL_ENTORHINAL_R, LIMBIC_COL, 0.044, Vec3(-0.44, -0.38, -0.12),
-         [Vec3(-0.20, -0.26, 0.12), Vec3(-0.22, -0.26, -0.08), Vec3(-0.18, -0.22, -0.30)]),
-    )
-    for part_id, col, rad, exp, path in limbic_tubes:
-        cingulate = part_id in (I.CINGULATE_GYRUS_L, I.CINGULATE_GYRUS_R)
-        meshes.append(_owned(
-            _tube(part_id, path, rad, col, exp, 18, True, gyral_bump=0.06,
-                  cross_section=(0.60, 0.76) if cingulate else (1.0, 1.0)),
-            part_id,
-        ))
+    # Paired mammillary bodies, stalk and cerebral peduncles.
+    for side in (-1, 1):
+        part = I.MAMMILLARY_BODIES
+        meshes.append(_owned(_ellipsoid(part, Vec3(side*.027, -.145, .037), Vec3(.023, .022, .025),
+                                        LIMBIC_COL, Vec3(0, -.28, .16)), part))
+    part = I.HYPOTHALAMUS_AND_PITUITARY_STALK
+    meshes.append(_owned(_tube(part, [Vec3(0, -.128, .093), Vec3(0, -.185, .139)],
+                               .013, ENDOCRINE_COL, Vec3(0, -.26, .32), tissue=True), part))
 
-    limbic_ellipsoids = (
-        (I.AMYGDALA_L, Vec3(0.22, -0.16, 0.14), Vec3(0.044, 0.044, 0.050), HIPPO_COL, Vec3(0.46, -0.24, 0.30)),
-        (I.AMYGDALA_R, Vec3(-0.22, -0.16, 0.14), Vec3(0.044, 0.044, 0.050), HIPPO_COL, Vec3(-0.46, -0.24, 0.30)),
-        (I.MAMMILLARY_BODIES, Vec3(0.0, -0.13, 0.02), Vec3(0.038, 0.028, 0.030), LIMBIC_COL, Vec3(0.0, -0.28, 0.16)),
-        (I.NUCLEUS_ACCUMBENS_SEPTAL, Vec3(0.0, 0.02, 0.22), Vec3(0.072, 0.042, 0.046), LIMBIC_COL, Vec3(0.0, 0.06, 0.48)),
-    )
-    for part_id, center, radii, col, exp in limbic_ellipsoids:
-        meshes.append(_owned(_ellipsoid(part_id, center, radii, col, exp, 14, 18, True, True), part_id))
-
-    # =========================================================================
-    # 7. CONTIGUOUS BRAINSTEM, FOLIATED CEREBELLUM & CRANIAL NERVES (13)
-    # =========================================================================
-    meshes.append(_owned(
-        _ellipsoid(I.MIDBRAIN_TECTUM_TEGMENTUM, Vec3(0.0, -0.18, -0.14), Vec3(0.106, 0.117, 0.093),
-                   BRAINSTEM_COL, Vec3(0.0, -0.24, -0.36), 16, 22, True, True),
-        I.MIDBRAIN_TECTUM_TEGMENTUM,
-    ))
     for side in (-1, 1):
         part = I.CEREBRAL_PEDUNCLES_SUBSTANTIA_NIGRA
         meshes.append(_owned(
@@ -417,44 +212,24 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
                   cross_section=(1.14, 0.8), radius_profile=(0.68, 1.0, 0.72)),
             part,
         ))
-    meshes.append(_owned(
-        _ellipsoid(I.PONS_VAROLII, Vec3(0.0, -0.355, -0.053), Vec3(0.158, 0.137, 0.134),
-                   PONS_COL, Vec3(0.0, -0.52, 0.14), 26, 32, True, True),
-        I.PONS_VAROLII,
-    ))
-    meshes.append(_owned(
-        _tube(I.MEDULLA_OBLONGATA_PYRAMIDS,
-              [Vec3(0.0, -0.46, -0.104), Vec3(0.0, -0.55, -0.12),
-               Vec3(0.0, -0.67, -0.148), Vec3(0.0, -0.81, -0.176)],
-              0.10, MEDULLA_COL, Vec3(0.0, -0.98, -0.10), 24, True, curve_steps=8,
-              cross_section=(1.0, 0.77), radius_profile=(0.96, 1.03, 0.76, 0.48)),
-        I.MEDULLA_OBLONGATA_PYRAMIDS,
-    ))
     for side in (-1, 1):
         part = I.MEDULLA_OBLONGATA_PYRAMIDS
         meshes.append(_owned(
-            _tube(part, [Vec3(side * 0.034, -0.49, -0.044), Vec3(side * 0.032, -0.584, -0.053),
-                         Vec3(side * 0.022, -0.70, -0.111)],
+            _tube(part, [Vec3(side * 0.034, -0.49, -0.167), Vec3(side * 0.032, -0.584, -0.219),
+                         Vec3(side * 0.022, -0.70, -0.282)],
                   0.025, MEDULLA_COL, Vec3(0.0, -0.98, -0.10), 16, True,
                   radius_profile=(0.86, 1.0, 0.38)),
             part,
         ))
     meshes.append(_owned(
         _tube(I.RETICULAR_ACTIVATING_SYSTEM_ARAS,
-              [Vec3(0.0, -0.76, -0.17), Vec3(0.0, -0.42, -0.15), Vec3(0.0, -0.16, -0.11)],
+              [Vec3(0.0, -0.74, -0.31), Vec3(0.0, -0.42, -0.245), Vec3(0.0, -0.16, -0.168)],
               0.026, ("#ffb74d", "#e09c68"), Vec3(0.0, -0.48, -0.40), 12, True, False),
         I.RETICULAR_ACTIVATING_SYSTEM_ARAS,
     ))
 
-    # Realistic Foliated Cerebellum tucked under occipital lobes
-    meshes.append(build_foliated_cerebellum_hemisphere(
-        I.CEREBELLAR_HEMISPHERE_L, 1.0, CEREBELLUM_COL, Vec3(0.62, -0.62, -0.82), NAMES[I.CEREBELLAR_HEMISPHERE_L]
-    ))
-    meshes.append(build_foliated_cerebellum_hemisphere(
-        I.CEREBELLAR_HEMISPHERE_R, -1.0, CEREBELLUM_COL, Vec3(-0.62, -0.62, -0.82), NAMES[I.CEREBELLAR_HEMISPHERE_R]
-    ))
     meshes.append(_owned(
-        _ellipsoid(I.CEREBELLAR_VERMIS_FLOCCULONODULAR, Vec3(0.0, -0.36, -0.56), Vec3(0.087, 0.124, 0.235),
+        _ellipsoid(I.CEREBELLAR_VERMIS_FLOCCULONODULAR, Vec3(0.0, -0.362, -0.564), Vec3(0.068, 0.147, 0.203),
                    CEREBELLUM_COL, Vec3(0.0, -0.64, -0.88), 72, 30, True, True, folia_freq=30.0),
         I.CEREBELLAR_VERMIS_FLOCCULONODULAR,
     ))
@@ -464,34 +239,44 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
         I.DENTATE_AND_DEEP_CEREBELLAR_NUCLEI,
     ))
 
-    # Delicate Cranial Nerves I - XII emerging from true brainstem/cisternal exit zones
-    cn_specs = (
-        (I.CRANIAL_NERVES_I_II_SENSORY, Vec3(0.0, -0.30, 0.66),
-         [Vec3(-0.11, -0.15, 0.56), Vec3(-0.06, -0.14, 0.24), Vec3(0.0, -0.12, 0.16),
-          Vec3(0.06, -0.14, 0.24), Vec3(0.11, -0.15, 0.56)]),
-        (I.CRANIAL_NERVES_III_IV_VI_OCULOMOTOR, Vec3(0.0, -0.42, 0.50),
-         [Vec3(-0.11, -0.26, 0.26), Vec3(-0.05, -0.22, -0.02), Vec3(0.05, -0.22, -0.02), Vec3(0.11, -0.26, 0.26)]),
-        (I.CRANIAL_NERVES_V_VII_VIII_CPA, Vec3(0.0, -0.58, 0.32),
-         [Vec3(-0.24, -0.44, 0.04), Vec3(-0.14, -0.42, -0.10), Vec3(0.14, -0.42, -0.10), Vec3(0.24, -0.44, 0.04)]),
-        (I.CRANIAL_NERVES_IX_X_XI_XII_LOWER, Vec3(0.0, -0.84, 0.24),
-         [Vec3(-0.18, -0.70, -0.06), Vec3(-0.08, -0.68, -0.15), Vec3(0.08, -0.68, -0.15), Vec3(0.18, -0.70, -0.06)]),
-    )
-    for part_id, exp, path in cn_specs:
-        meshes.append(_owned(_tube(part_id, path, 0.011, CRANIAL_NERVE_COL, exp, 10, False, False), part_id))
+    # Schematic proximal cranial nerve groups.
+    # Separate proximal segments by side. Only the optic chiasm meets at the midline.
+    sensory = I.CRANIAL_NERVES_I_II_SENSORY
+    ocular = I.CRANIAL_NERVES_III_IV_VI_OCULOMOTOR
+    lateral = I.CRANIAL_NERVES_V_VII_VIII_CPA
+    lower = I.CRANIAL_NERVES_IX_X_XI_XII_LOWER
+    displacement = {
+        sensory: Vec3(0, -.30, .66), ocular: Vec3(0, -.42, .50),
+        lateral: Vec3(0, -.58, .32), lower: Vec3(0, -.84, .24),
+    }
+    for side in (-1, 1):
+        for part, radius, path in (
+            (sensory, .011, [(.105, -.205, .34), (.128, -.24, .475), (.117, -.23, .598)]),
+            (sensory, .019, [(.14, -.212, .401), (.074, -.19, .283), (0, -.19, .175),
+                             (.095, -.147, .08), (.167, -.092, -.063), (.224, -.052, -.155)]),
+            (ocular, .009, [(.038, -.176, -.075), (.081, -.217, .056), (.145, -.212, .245)]),
+            (ocular, .005, [(.049, -.182, -.239), (.157, -.195, -.15), (.162, -.20, .058), (.155, -.21, .241)]),
+            (ocular, .007, [(.035, -.482, -.109), (.052, -.394, .03), (.124, -.234, .206)]),
+            (lateral, .018, [(.147, -.335, -.121), (.219, -.329, -.047), (.298, -.314, .045)]),
+            (lateral, .008, [(.12, -.436, -.18), (.187, -.447, -.142), (.271, -.441, -.083)]),
+            (lateral, .012, [(.12, -.449, -.209), (.186, -.461, -.164), (.265, -.459, -.106)]),
+            (lower, .007, [(.109, -.487, -.267), (.16, -.51, -.234), (.23, -.535, -.204)]),
+            (lower, .009, [(.102, -.538, -.282), (.154, -.549, -.236), (.225, -.558, -.216)]),
+            (lower, .006, [(.063, -.73, -.328), (.124, -.606, -.29), (.214, -.567, -.228)]),
+            (lower, .008, [(.052, -.58, -.224), (.116, -.61, -.161), (.17, -.633, -.139)]),
+        ):
+            meshes.append(_owned(_tube(part, [Vec3(side*x, y, z) for x, y, z in path],
+                                       radius, CRANIAL_NERVE_COL, displacement[part], 10, False, False,
+                                       taper=.22), part))
 
     # =========================================================================
     # 8. CEREBROVASCULAR CIRCULATION: CIRCLE OF WILLIS & VENOUS SINUSES (12)
     # =========================================================================
     for part_id, key, _, radius, col, exp, path in VESSELS:
         pts = [Vec3(*p) for p in path]
-        # Dural sinuses are opt-in in the assembled view so they do not cross the cutaway foreground.
-        is_sinus = part_id in {
-            I.SUPERIOR_SAGITTAL_AND_STRAIGHT_SINUS,
-            I.VEIN_OF_GALEN_AND_TRANSVERSE_SINUSES,
-        }
         meshes.append(
             _owned(
-                _tube(part_id, pts, radius, col, exp, 16, False, not is_sinus, curve_steps=8,
+                _tube(part_id, pts, radius, col, exp, 16, False, False, curve_steps=8,
                       taper=0.50 if key.startswith("middle_cerebral_artery") else 0.0),
                 part_id,
             )
@@ -506,7 +291,7 @@ def build_brain_atlas() -> tuple[AnatomicalMesh, ...]:
         ):
             meshes.append(_owned(
                 _tube(part, [Vec3(side * x, y, z) for x, y, z in path],
-                      radius, ARTERIAL_COL, exp, 16, curve_steps=8, taper=0.68),
+                      radius, ARTERIAL_COL, exp, 16, default_visible=False, curve_steps=8, taper=0.68),
                 part,
             ))
 

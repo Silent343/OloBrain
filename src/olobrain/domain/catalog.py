@@ -831,7 +831,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Genu corporis callosi (Forceps minor)",
             C.WHITE_MATTER_TRACT,
             "Curva anterior robusta de la mayor comisura interhemisférica cuyas fibras se irradian hacia ambos polos frontales formando el fórceps menor.",
-            "Transmite potenciales de acción a alta velocidad entre ambas cortezas prefrontales, sincronizando la atención ejecutiva, planificación y regulación emocional interhemisférica.",
+            "Por la rodilla pasan fibras que comunican regiones prefrontales de ambos hemisferios.",
             "Línea media anterior, delante del septum pellucidum y debajo del giro del cíngulo anterior.",
             (
                 _m("FIBRAS AXONALES", "Fórceps menor (~40 millones de axones)", "Conducción saltatoria mielinizada"),
@@ -845,7 +845,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Truncus corporis callosi",
             C.WHITE_MATTER_TRACT,
             "Cuerpo central arqueado del cuerpo calloso formado por haces compactos de axones mielinizados que forman el techo de los ventrículos laterales.",
-            "Sincroniza las cortezas motoras primarias, suplementarias y somatosensoriales de ambos hemisferios para permitir la coordinación bimanual y transferencia táctil entre las manos.",
+            "Por el cuerpo pasan fibras que participan en la comunicación interhemisférica entre regiones motoras y somatosensoriales.",
             "Línea media interhemisférica, bajo el giro del cíngulo y sobre el septum pellucidum y ventrículos laterales.",
             (
                 _m("TOTAL CORPO CALLOSO", "≈ 200 millones de axones", "Comisura mayor del encéfalo humano"),
@@ -859,7 +859,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Splenium corporis callosi (Forceps major / Tapetum)",
             C.WHITE_MATTER_TRACT,
             "Engrosamiento posterior redondeado del cuerpo calloso cuyas fibras forman el fórceps mayor occipital y el tapetum ventricular.",
-            "Transfiere la información visual desde la corteza visual derecha hacia los centros del lenguaje del hemisferio izquierdo, permitiendo leer y nombrar lo visto en el hemicampo izquierdo.",
+            "Conecta regiones posteriores de ambos hemisferios, entre ellas áreas visuales y de asociación.",
             "Extremo posterior del cuerpo calloso, sobre la glándula pineal, cisterna cuadrigémina y gran vena de Galeno.",
             (
                 _m("CONEXIÓN FUNCIONAL", "Cortezas visuales y parietales (BA 17-19, 39)", "Fórceps mayor"),
@@ -873,7 +873,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Commissura rostralis (anterior)",
             C.WHITE_MATTER_TRACT,
             "Haz cilíndrico compacto de fibras mielinizadas que cruza la línea media en la lámina terminal delante de las columnas del fórnix.",
-            "Conecta bilateralmente los bulbos olfatorios, las amígdalas y los giros temporales medios e inferiores, proporcionando una vía alternativa de transferencia visual y emocional interhemisférica.",
+            "Permite el intercambio de información entre regiones temporales de ambos hemisferios.",
             "Pared anterior del tercer ventrículo; define la línea bicomisural estereotáctica AC-PC (Talairach/Schaltenbrand).",
             (
                 _m("HITO ESTEREOTÁCTICO", "Punto AC (Línea AC-PC)", "Referencia universal para cirugía de DBS"),
@@ -887,7 +887,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus arcuatus sinister",
             C.WHITE_MATTER_TRACT,
             "Tracto asociativo perisilviano en forma de arco que rodea la ínsula conectando el giro temporal superior posterior (Wernicke) con el giro frontal inferior (Broca) y corteza premotora.",
-            "Constituye el eje de la corriente dorsal del lenguaje (Hickok & Poeppel, 2007): mapea representaciones acústico-fonológicas en programas motores articulatorios para hablar y repetir palabras.",
+            "Participa en redes que relacionan los sonidos del habla con la articulación, por ejemplo al repetir palabras.",
             "Sustancia blanca perisilviana izquierda, profundo a los opérculos parietal, temporal y frontal.",
             (
                 _m("VELOCIDAD BIOELÉCTRICA", "30 – 60 m/s (axones mielinizados)", "Latencia Wernicke → Broca ≈ 20-35 ms"),
@@ -901,7 +901,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus arcuatus dexter",
             C.WHITE_MATTER_TRACT,
             "Tracto asociativo perisilviano derecho que conecta la corteza auditiva asociativa temporal derecha con el giro frontal inferior derecho.",
-            "Transmite contornos tonales, melodía musical y prosodia afectiva para modular la expresión vocal y el reconocimiento auditivo-espacial.",
+            "Conecta regiones temporales y frontales derechas. Se investiga su contribución a la integración de información auditiva y motora.",
             "Profundo a la encrucijada temporoparietal y opérculo frontoparietal derecho.",
             (
                 _m("FUNCIÓN", "Integración auditivo-motora tonal y musical", "Percepción y producción de prosodia"),
@@ -915,7 +915,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus longitudinalis superior sinister",
             C.WHITE_MATTER_TRACT,
             "Sistema mayor de asociación frontoparietal dividido en tres ramas (SLF I dorsal, SLF II central y SLF III ventral/opercular).",
-            "SLF III conecta el giro supramarginal con el área de Broca y corteza ventral premotora para el control articulatorio fonológico y la praxis manual con herramientas.",
+            "Sus ramas enlazan regiones parietales y frontales. Participan en redes de atención y de integración sensoriomotora.",
             "Sustancia blanca dorsolateral del hemisferio izquierdo, lateral a la corona radiada.",
             (
                 _m("SUBDIVISIONES", "SLF I, SLF II y SLF III", "Makris et al. / Schmahmann & Pandya"),
@@ -929,7 +929,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus longitudinalis superior dexter",
             C.WHITE_MATTER_TRACT,
             "Gran haz asociativo frontoparietal derecho (especialmente SLF II) con dominancia volumétrica en el hemisferio derecho.",
-            "Integra la red frontoparietal de atención visuoespacial, permitiendo dirigir la atención consciente hacia ambos hemicampos del espacio.",
+            "Sus ramas enlazan regiones parietales y frontales. Participan en redes de atención y de integración sensoriomotora.",
             "Sustancia blanca dorsolateral frontoparietal derecha, superior a la ínsula.",
             (
                 _m("DOMINANCIA", "Lateralizado a la derecha (SLF II)", "Thiebaut de Schotten et al., Nat Neurosci 2011"),
@@ -943,7 +943,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus uncinatus sinister",
             C.WHITE_MATTER_TRACT,
             "Tracto asociativo ventral en forma de gancho que bordea el limen de la ínsula uniendo el polo temporal y amígdala con la corteza orbitofrontal.",
-            "Participa en la corriente ventral del lenguaje, recuperación de nombres propios (personas conocidas), memoria episódica verbal y valoración emocional semántica.",
+            "Enlaza la región temporal anterior con la corteza frontal inferior. Se estudia su contribución a la memoria y al procesamiento socioemocional.",
             "Piso del valle silviano / limen insular izquierdo, pasando bajo el estriado ventral.",
             (
                 _m("FORMA ANATÓMICA", "Gancho monofascicular curvo", "Cruza el limen de la ínsula"),
@@ -957,7 +957,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fasciculus uncinatus dexter",
             C.WHITE_MATTER_TRACT,
             "Haz frontotemporal ventral en forma de gancho que conecta el complejo amigdalino y polo temporal derecho con la corteza orbitofrontal.",
-            "Regula las respuestas emocionales viscerales, el procesamiento de expresiones faciales emocionales, empatía afectiva y memoria autobiográfica socioemocional.",
+            "Enlaza la región temporal anterior con la corteza frontal inferior. Se estudia su contribución a la memoria y al procesamiento socioemocional.",
             "Limen de la ínsula derecha, anteroinferior al putamen.",
             (
                 _m("CONECTIVIDAD LÍMBICA", "Amígdala / Polo temporal ↔ OFC (BA 11/47)", "Regulación top-down de la amígdala"),
@@ -970,8 +970,8 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fascículo fronto-occipital inferior izquierdo (IFOF)",
             "Fasciculus frontooccipitalis inferior sinister",
             C.WHITE_MATTER_TRACT,
-            "El tracto asociativo más largo del cerebro humano, que conecta directamente la corteza visual occipitotemporal con la corteza prefrontal y área de Broca (BA 45/47).",
-            "Constituye la vía directa de la corriente ventral semántica del lenguaje (Duffau, Brain 2005): transmite el significado conceptual durante la lectura, denominación visual y comprensión verbal.",
+            "Haz de asociación largo que conecta regiones occipitales y temporales con distintas regiones frontales.",
+            "Participa en redes de asociación entre regiones posteriores y frontales. Se investiga su papel en el procesamiento visual y semántico.",
             "Atraviesa la sustancia blanca temporal profunda, el techo del asta temporal y el piso de la cápsula externa/extrema bajo la ínsula.",
             (
                 _m("MODELO DE DUFFAU", "Vía directa de la semántica verbal", "Duffau et al., Brain / Nat Rev Neurol"),
@@ -984,8 +984,8 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Fascículo fronto-occipital inferior derecho (IFOF)",
             "Fasciculus frontooccipitalis inferior dexter",
             C.WHITE_MATTER_TRACT,
-            "Tracto asociativo largo ventral que enlaza las áreas visuales extraestriadas y fusiformes derechas con la corteza prefrontal derecha.",
-            "Media la semántica no verbal, el reconocimiento conceptual de objetos y rostros, y la integración visuoespacial consciente a gran escala.",
+            "Haz de asociación largo que conecta regiones occipitales y temporales con distintas regiones frontales.",
+            "Participa en redes de asociación entre regiones posteriores y frontales. Se investiga su papel en el procesamiento visual y semántico.",
             "Sustancia blanca ventral temporo-insulo-frontal del hemisferio derecho.",
             (
                 _m("CONEXIÓN", "Corteza occipital/fusiforme ↔ DLPFC/OFC der.", "Pasa por la ventana subinsular"),
@@ -998,8 +998,8 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Cápsula interna y tracto corticoespinal izquierdo",
             "Capsula interna et Tractus corticospinalis sinister",
             C.WHITE_MATTER_TRACT,
-            "Abanico denso de proyección axonal (corona radiada, brazo anterior, rodilla y brazo posterior de la cápsula interna) entre el tálamo/caudado medialmente y el núcleo lenticular lateralmente.",
-            "Conduce los potenciales de acción motores desde M1/premotora izquierda hacia los núcleos motores craneales (rodilla: tracto corticobulbar del habla y cara) y hacia las motoneuronas espinales derechas (brazo posterior: mano, tronco y pierna).",
+            "La corona radiada converge hacia la cápsula interna, entre el núcleo lenticular y el caudado o el tálamo, según el nivel del corte.",
+            "Las fibras corticoespinales descienden por el brazo posterior de la cápsula interna y participan en el control voluntario del movimiento. El modelo muestra fibras que cruzan en el bulbo.",
             "Encrucijada subcortical izquierda entre tálamo/caudado y putamen/globo pálido, descendiendo al pie peduncular y pirámide bulbar.",
             (
                 _m("VELOCIDAD AXONAL", "60 – 100 m/s (fibras A-alfa de ~15 µm)", "Potenciales de acción saltatorios"),
@@ -1012,8 +1012,8 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Cápsula interna y tracto corticoespinal derecho",
             "Capsula interna et Tractus corticospinalis dexter",
             C.WHITE_MATTER_TRACT,
-            "Vía maestra de proyección motora y radiación talamocortical del hemisferio derecho.",
-            "Transmite las órdenes motoras voluntarias a alta frecuencia hacia el hemicuerpo izquierdo (decusando en un 90% en el bulbo raquídeo hacia el tracto corticoespinal lateral izquierdo) y conduce las radiaciones sensitivas ascendentes.",
+            "La corona radiada converge hacia la cápsula interna, entre el núcleo lenticular y el caudado o el tálamo, según el nivel del corte.",
+            "Las fibras corticoespinales descienden por el brazo posterior de la cápsula interna y participan en el control voluntario del movimiento. El modelo muestra fibras que cruzan en el bulbo.",
             "Entre el tálamo/núcleo caudado derecho (medial) y el complejo putamen-pálido derecho (lateral).",
             (
                 _m("ORGANIZACIÓN SOMATOTÓPICA", "Rodilla (cara) → Brazo post. (mano, tronco, pie)", "Más compacta del sistema motor"),
@@ -1027,7 +1027,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Radiatio optica (Gratiolet) et Ansa Meyeri sinistra",
             C.WHITE_MATTER_TRACT,
             "Haz geniculocalcarino que nace en el cuerpo geniculado lateral izquierdo; su fascículo ventral (asa de Meyer) se curva anteriormente hacia el polo temporal antes de rodear el asta temporal rumbo a la cisura calcarina.",
-            "Conduce los impulsos bioeléctricos visuales de alta resolución temporal desde el tálamo visual hacia la corteza V1 izquierda (representando el hemicampo visual derecho).",
+            "Conduce información del hemicampo visual derecho desde el núcleo geniculado lateral hasta la corteza visual primaria. La animación ilustra el trayecto temporal del asa de Meyer.",
             "Techo y pared lateral del asta temporal y atrio del ventrículo lateral izquierdo (estrato sagital).",
             (
                 _m("ASA DE MEYER", "Se extiende hasta 24–28 mm del polo temporal", "Conduce el cuadrante visual superior derecho"),
@@ -1041,7 +1041,7 @@ def build_brain_catalog() -> tuple[BrainPart, ...]:
             "Radiatio optica (Gratiolet) et Ansa Meyeri dextra",
             C.WHITE_MATTER_TRACT,
             "Tracto geniculocalcarino derecho compuesto por el haz dorsal (parietal, cuadrante inferior) y el asa de Meyer ventral (temporal, cuadrante superior).",
-            "Transmite en tiempo real la escena visual del hemicampo visual izquierdo hacia la corteza calcarina derecha.",
+            "Conduce información del hemicampo visual izquierdo desde el núcleo geniculado lateral hasta la corteza visual primaria. La animación ilustra el trayecto temporal del asa de Meyer.",
             "Pared lateral del asta temporal y occipital del ventrículo lateral derecho.",
             (
                 _m("HAZ DORSAL vs VENTRAL", "Dorsal (campo inf.) / Meyer (campo sup.)", "Retinotopía conservada"),

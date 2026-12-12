@@ -30,6 +30,7 @@ from OpenGL.GL import (
     GL_FRAGMENT_SHADER,
     GL_LEQUAL,
     GL_MULTISAMPLE,
+    GL_ONE,
     GL_ONE_MINUS_SRC_ALPHA,
     GL_RGBA,
     GL_SRC_ALPHA,
@@ -41,7 +42,7 @@ from OpenGL.GL import (
     GL_VERTEX_SHADER,
     glBindBuffer,
     glBindVertexArray,
-    glBlendFunc,
+    glBlendFuncSeparate,
     glBufferData,
     glClear,
     glClearColor,
@@ -100,13 +101,14 @@ uniform mat4 uProjection;
 out vec3 vWorldPosition;
 out vec3 vNormal;
 out vec3 vObjectPosition;
-out vec3 vObjectNormal;
+layout(location = 2) in float aRecess;
+out float vRecess;
 
 void main() {
     vec4 world = uModel * vec4(aPosition, 1.0);
     vWorldPosition = world.xyz;
     vObjectPosition = aPosition;
-    vObjectNormal = aNormal;
+    vRecess = aRecess;
     vNormal = normalize(transpose(inverse(mat3(uModel))) * aNormal);
     gl_Position = uProjection * uView * world;
 }
@@ -117,7 +119,7 @@ FRAGMENT_SHADER = """
 in vec3 vWorldPosition;
 in vec3 vNormal;
 in vec3 vObjectPosition;
-in vec3 vObjectNormal;
+in float vRecess;
 
 uniform vec3 uBaseColor;
 uniform vec3 uCameraPosition;
@@ -159,21 +161,10 @@ void main() {
         return;
     }
 
-    float organic = uIsCortex > 0.5 ? tissueNoise(vObjectPosition * 14.0) : 0.5;
-    float microSulci = uIsCortex > 0.5 ? tissueNoise(vObjectPosition * 34.0) : 0.5;
-    vec3 wp = vObjectPosition + 0.085 * vec3(
-        sin(vObjectPosition.y * 5.2 + vObjectPosition.z * 4.4),
-        cos(vObjectPosition.z * 5.0 - vObjectPosition.x * 4.6),
-        sin(vObjectPosition.x * 5.4 + vObjectPosition.y * 4.8)
-    );
-    float gyralA = sin(wp.x * 8.2 + wp.y * 7.8 + 1.20 * cos(wp.z * 7.5 - wp.y * 6.5));
-    float gyralB = cos(wp.z * 8.5 - wp.y * 7.5 + 1.10 * sin(wp.x * 8.0 + wp.z * 6.8));
-
+    float organic = tissueNoise(vObjectPosition * 23.0);
+    float grain = tissueNoise(vObjectPosition * 104.0);
     vec3 normal = normalize(gl_FrontFacing ? vNormal : -vNormal);
-    if (uIsCortex > 0.5) {
-        vec3 microNormal = vec3(gyralA, gyralB, (microSulci - 0.5) * 1.8);
-        normal = normalize(normal + microNormal * 0.042);
-    }
+    normal = normalize(normal + vec3(organic - .5, grain - .5, .0) * .046);
 
     vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
     vec3 keyDirection = normalize(vec3(-0.42, 0.74, 1.15));
@@ -188,35 +179,29 @@ void main() {
     float specular = pow(max(dot(normal, halfVector), 0.0), glossPower);
     float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
 
-    // Realistic deep sulcal vascular darkening and pial capillary network
-    float s1 = exp(-pow(gyralA / 0.28, 2.0)); float s2 = exp(-pow(gyralB / 0.24, 2.0)) * exp(-pow((gyralA - 0.50) / 0.42, 2.0)); float sulcusDepth = max(s1, s2 * 0.85);
-    float pialCapillary = exp(-pow(sin(vObjectPosition.y * 36.0 + organic * 6.0) / 0.06, 2.0));
-    vec3 base = uBaseColor * (0.94 + organic * 0.12);
-    if (uIsCortex > 0.5 && uAnalytical < 0.5) {
-        // Darken sulcal troughs with vascular reddish-brown and tint fine pial vessels
-        base = mix(base, vec3(0.36, 0.13, 0.12), sulcusDepth * 0.42);
-        base = mix(base, vec3(0.76, 0.16, 0.15), pialCapillary * 0.16);
-    }
-
-    vec3 diffuse = base * (0.24 + key * 0.88 + fill * 0.34 + rear * 0.12);
-    vec3 arachnoidWetSheen = vec3(1.0, 0.90, 0.85) * specular * (0.20 + uSheen * 0.46);
-    vec3 subsurfacePial = mix(base, vec3(0.48, 0.08, 0.06), 0.55)
-                        * fresnel * (0.12 + uSheen * 0.20);
-    vec3 color = diffuse + arachnoidWetSheen + subsurfacePial;
-
-    color += base * uActivation * 0.32;
+    // Shade actual sulcal depth and longitudinal fiber relief in object space.
+    float recess = clamp(vRecess, 0.0, 1.0);
+    float ambient = .34 + .10 * normal.y;
+    float wrap = max(0., (dot(normal, keyDirection) + .24) / 1.24);
+    vec3 base = uBaseColor * (.90 + organic * .13 + grain * .07);
+    vec3 attenuation = mix(vec3(1.), vec3(.44, .285, .235), recess);
+    vec3 diffuse = base * (ambient + .67 * wrap + .22 * fill + .12 * rear);
+    vec3 sheen = vec3(1., .91, .83) * specular * (.10 + .23 * uSheen);
+    vec3 scatter = vec3(.95, .47, .30) * fresnel * (.06 + .08 * uIsCortex);
+    vec3 color = (diffuse + sheen + scatter) * attenuation;
+    color += base * uActivation * .21;
 
     if (uHovered > 0.5) {
         color += fresnel * vec3(0.15, 0.65, 0.75) + vec3(0.06, 0.18, 0.22);
     }
     if (uHighlighted > 0.5) {
-        color += fresnel * vec3(0.08, 0.52, 0.58) + base * 0.12;
+        color = mix(color, vec3(.98, .68, .28) * (.6 + key * .5), .30) + fresnel * vec3(.35, .24, .08);
     }
     if (uAnalytical > 0.5) {
         color = mix(color, uBaseColor * (0.28 + key * 0.82 + fill * 0.28), 0.65);
     }
 
-    color = vec3(1.0) - exp(-color * 1.12);
+    color = color / (1.0 + .18 * color);
     fragmentColor = vec4(color, uOpacity);
 }
 """
@@ -489,7 +474,7 @@ class GpuBrainWidget(QOpenGLWidget):
         glFrontFace(GL_CCW)
         glEnable(GL_MULTISAMPLE)
         glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         self._upload_meshes()
         self._flow_renderer.initialize()
 
@@ -501,6 +486,8 @@ class GpuBrainWidget(QOpenGLWidget):
         self._overlay.raise_()
 
     def paintGL(self) -> None:  # noqa: N802
+        glEnable(GL_BLEND)
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         glClearColor(0.003, 0.012, 0.025, 1.0)
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
         if self._program and self._snapshot is not None:
@@ -508,6 +495,8 @@ class GpuBrainWidget(QOpenGLWidget):
             self._draw_scene(picking=False)
             projection, view, scale = self._scene_camera(self._snapshot)
             hovered_id = self._hovered_element.part_id if self._hovered_element else self._snapshot.selected_part
+            # The activity overlay follows tract centers, often inside opaque tissue.
+            glDisable(GL_DEPTH_TEST)
             self._flow_renderer.draw(
                 self._snapshot,
                 projection,
@@ -517,6 +506,7 @@ class GpuBrainWidget(QOpenGLWidget):
                 hovered_part=hovered_id,
                 hover_clock=self._hover_clock,
             )
+            glEnable(GL_DEPTH_TEST)
             glBindVertexArray(0)
             glUseProgram(0)
         self._paint_frames += 1
@@ -670,6 +660,7 @@ class GpuBrainWidget(QOpenGLWidget):
             source = sources[0]
             vertex_chunks: list[np.ndarray] = []
             normal_chunks: list[np.ndarray] = []
+            recess_chunks: list[np.ndarray] = []
             index_chunks: list[np.ndarray] = []
             vertex_offset = 0
             for component in sources:
@@ -678,6 +669,8 @@ class GpuBrainWidget(QOpenGLWidget):
                 )
                 component_faces = np.asarray(component.faces, dtype=np.uint32)[:, (0, 2, 1)].copy()
                 vertex_chunks.append(component_vertices)
+                recess_chunks.append(np.asarray(component.recess, dtype=np.float32)
+                                     if component.recess else np.zeros(len(component_vertices), np.float32))
                 if component.vertex_normals:
                     normal_chunks.append(np.asarray(
                         [(n.x, n.y, n.z) for n in component.vertex_normals], dtype=np.float32,
@@ -688,7 +681,7 @@ class GpuBrainWidget(QOpenGLWidget):
                 vertex_offset += len(component_vertices)
             vertices = np.concatenate(vertex_chunks, axis=0)
             normals = np.concatenate(normal_chunks, axis=0)
-            interleaved = np.column_stack((vertices, normals)).astype(np.float32)
+            interleaved = np.column_stack((vertices, normals, np.concatenate(recess_chunks))).astype(np.float32)
             indices = np.concatenate(index_chunks).astype(np.uint32, copy=False)
             vao = int(glGenVertexArrays(1))
             vertex_buffer = int(glGenBuffers(1))
@@ -698,13 +691,15 @@ class GpuBrainWidget(QOpenGLWidget):
             glBufferData(GL_ARRAY_BUFFER, interleaved.nbytes, interleaved, GL_STATIC_DRAW)
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer)
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_STATIC_DRAW)
-            stride = 6 * np.dtype(np.float32).itemsize
+            stride = 7 * np.dtype(np.float32).itemsize
             glEnableVertexAttribArray(0)
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(0))
             glEnableVertexAttribArray(1)
             glVertexAttribPointer(
                 1, 3, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(3 * np.dtype(np.float32).itemsize)
             )
+            glEnableVertexAttribArray(2)
+            glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(24))
             self._gpu_meshes.append(
                 _GpuMesh(
                     source.part_id,
@@ -746,11 +741,11 @@ class GpuBrainWidget(QOpenGLWidget):
 
     def _scene_camera(self, snapshot: BrainSnapshot) -> tuple[np.ndarray, np.ndarray, float]:
         projection = _perspective(math.radians(33.0), self.width() / max(self.height(), 1), 0.1, 40.0)
-        projection[0, 2] = 0.0 if snapshot.spatial_mode else 0.24
+        projection[0, 2] = 0.0 if snapshot.spatial_mode else 0.28
         view = _translation(0.0, -0.04, -6.0)
         aspect = self.width() / max(self.height(), 1)
-        fit = min(1.0, aspect / 0.90)
-        scale = 1.18 * snapshot.zoom * fit / (1.0 + snapshot.explosion * 0.42)
+        fit = min(1.0, aspect / (1.0 if snapshot.spatial_mode else 1.38))
+        scale = 1.53 * snapshot.zoom * fit / (1.0 + snapshot.explosion * .94)
         return projection, view, scale
 
     def _selected_anchor(self) -> QPointF | None:
@@ -791,26 +786,30 @@ class GpuBrainWidget(QOpenGLWidget):
         } if not picking else set()
 
         def opacity_of(mesh: _GpuMesh) -> float:
-            if snapshot.interior_view:
-                return mesh.opacity
             system = anatomy_system_for(mesh.part_id)
+            if snapshot.interior_view and snapshot.explosion < .035:
+                # Give a selected deep structure a clear line of sight through adjacent tissue.
+                selected = snapshot.selected_part
+                if (selected and selected != mesh.part_id and mesh.view == "all" and not snapshot.fibers_visible
+                        and mesh.part_id not in {BrainPartId.CEREBELLAR_HEMISPHERE_L,
+                                                 BrainPartId.CEREBELLAR_HEMISPHERE_R,
+                                                 BrainPartId.CEREBELLAR_VERMIS_FLOCCULONODULAR}):
+                    if anatomy_system_for(selected) in {
+                        AnatomySystem.WHITE_MATTER_CONNECTOME, AnatomySystem.LIMBIC_AND_MEMORY_SYSTEM,
+                        AnatomySystem.BASAL_GANGLIA_AND_DIENCEPHALON, AnatomySystem.MENINGES_AND_VENTRICLES,
+                    } and system != AnatomySystem.CEREBROVASCULAR_CIRCULATION:
+                        return min(.095, mesh.opacity)
+                return mesh.opacity
             if flowing and system in {
                 AnatomySystem.CEREBRAL_CORTEX_LOBES,
+                AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
                 AnatomySystem.MENINGES_AND_VENTRICLES,
             }:
                 return 0.26
-            # When hovering over a cortical region with the mouse, make that parcel semi-translucent
-            # so you see the underlying red blood cells (glóbulos rojos) & synaptic impulses moving!
-            if not picking and hovered_id == mesh.part_id and snapshot.explosion < 0.05:
-                if system in {
-                    AnatomySystem.CEREBRAL_CORTEX_LOBES,
-                    AnatomySystem.ELOQUENT_SPEECH_AND_MOTOR_AREAS,
-                }:
-                    return 0.42
             return mesh.opacity
 
         for mesh in sorted(self._gpu_meshes, key=lambda item: opacity_of(item) < 1.0):
-            if not visible_mesh(mesh, snapshot):
+            if not visible_mesh(mesh, snapshot) or (picking and opacity_of(mesh) < .10):
                 continue
             model = placement_matrix(snapshot, mesh.explosion, mesh.part_id, scale, mesh.element_key)
             glUniformMatrix4fv(self._uniforms["uModel"], 1, GL_TRUE, model)

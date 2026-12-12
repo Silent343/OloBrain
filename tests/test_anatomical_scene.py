@@ -87,21 +87,85 @@ class AnatomicalSceneTests(unittest.TestCase):
             for mesh in self.meshes
         ))
 
-    def test_cerebellar_hemispheres_are_flattened_beneath_the_occipital_lobes(self) -> None:
-        for part in (I.CEREBELLAR_HEMISPHERE_L, I.CEREBELLAR_HEMISPHERE_R):
-            mesh = next(mesh for mesh in self.meshes if mesh.part_id == part)
+    def test_segmented_cerebellum_occupies_the_posterior_fossa(self) -> None:
+        for part, side in ((I.CEREBELLAR_HEMISPHERE_L, 1), (I.CEREBELLAR_HEMISPHERE_R, -1)):
+            mesh = next(m for m in self.meshes if m.part_id == part)
             points = np.asarray([(v.x, v.y, v.z) for v in mesh.vertices])
-            width, height, depth = np.ptp(points, axis=0)
-            self.assertLess(height, 0.68 * min(width, depth))
-            self.assertLess(points[:, 2].mean(), -0.48)
+            self.assertGreater(len(points), 15000)
+            self.assertGreater(side * points[:, 0].mean(), .20)
+            self.assertLess(points[:, 1].max(), 0)
+            self.assertLess(points[:, 2].mean(), -.48)
+            self.assertLess(np.ptp(points[:, 1]), np.ptp(points[:, 2]))
 
-    def test_lateral_ventricles_include_a_separate_tapered_occipital_horn(self) -> None:
-        for part in (I.LEFT_LATERAL_VENTRICLE, I.RIGHT_LATERAL_VENTRICLE):
-            meshes = [mesh for mesh in self.meshes if mesh.part_id == part]
-            self.assertGreaterEqual(len(meshes), 2)
-            body, occipital_horn = meshes[:2]
-            self.assertLess(min(v.z for v in occipital_horn.vertices), min(v.z for v in body.vertices))
-            self.assertGreater(max(v.y for v in body.vertices) - min(v.y for v in body.vertices), 0.38)
+    def test_segmented_ventricles_have_frontal_occipital_and_temporal_extents(self) -> None:
+        for part, side in ((I.LEFT_LATERAL_VENTRICLE, 1), (I.RIGHT_LATERAL_VENTRICLE, -1)):
+            mesh = next(m for m in self.meshes if m.part_id == part)
+            xyz = np.asarray([(v.x*side, v.y, v.z) for v in mesh.vertices])
+            self.assertGreater(len(xyz), 9000)
+            self.assertTrue(np.any(xyz[:, 2] > .45))
+            self.assertTrue(np.any(xyz[:, 2] < -.45))
+            self.assertTrue(np.any((xyz[:, 1] < -.23) & (xyz[:, 0] > .25)))
+
+    def test_surface_shading_and_fiber_meshes_are_well_formed(self) -> None:
+        for mesh in self.meshes:
+            if mesh.vertex_normals:
+                self.assertEqual(len(mesh.vertices), len(mesh.vertex_normals))
+                self.assertTrue(all(np.isfinite([n.x, n.y, n.z]).all() for n in mesh.vertex_normals))
+            if mesh.recess:
+                self.assertEqual(len(mesh.vertices), len(mesh.recess))
+                self.assertLessEqual(max(mesh.recess), 1)
+                self.assertGreaterEqual(min(mesh.recess), 0)
+        for part in (I.INSULAR_CORTEX_L, I.INSULAR_CORTEX_R, I.PRIMARY_MOTOR_CORTEX_M1_L):
+            mesh = next(m for m in self.meshes if m.part_id == part and m.view == "exterior")
+            self.assertGreater(len(mesh.recess), 1000)
+            if part == I.PRIMARY_MOTOR_CORTEX_M1_L:
+                self.assertGreater(np.ptp(mesh.recess), .5)
+            else:
+                # Unlike an exposed gyrus, most of the insula is deeply recessed.
+                self.assertGreater(np.mean(mesh.recess), .70)
+
+    def test_detached_parcel_has_a_matching_white_boundary_and_closed_edges(self) -> None:
+        patches = [m for m in self.meshes if m.part_id == I.PRIMARY_MOTOR_CORTEX_M1_L
+                   and m.view == "exterior"]
+        self.assertEqual(len(patches), 2)
+        self.assertEqual(patches[0].explosion_vector, patches[1].explosion_vector)
+        edges = Counter()
+        for mesh in patches:
+            for a, b, c in mesh.faces:
+                for i, j in ((a, b), (b, c), (c, a)):
+                    edges[frozenset((mesh.vertices[i], mesh.vertices[j]))] += 1
+        self.assertTrue(all(n == 2 for n in edges.values()))
+
+    def test_fiber_layer_opens_then_tracks_the_facing_hemisphere(self) -> None:
+        controller = BrainController()
+        controller.toggle_fibers()
+        state = controller.tick(.2)
+        self.assertTrue(state.interior_view)
+        self.assertTrue(state.fibers_visible)
+        for yaw, part, opposite in ((1.2, I.ARCUATE_FASCICULUS_R, I.ARCUATE_FASCICULUS_L),
+                                    (-1.2, I.ARCUATE_FASCICULUS_L, I.ARCUATE_FASCICULUS_R)):
+            visible = {m.part_id for m in self.meshes if visible_mesh(m, replace(state, rotation_y=yaw))}
+            self.assertIn(part, visible)
+            self.assertNotIn(opposite, visible)
+        controller.select_part(I.ARCUATE_FASCICULUS_L)
+        state = controller.tick(.2)
+        self.assertLess(state.rotation_y, 0)
+        self.assertFalse(state.fibers_visible)
+        self.assertEqual({I.ARCUATE_FASCICULUS_L}, {
+            m.part_id for m in self.meshes if m.view == "fibers" and visible_mesh(m, state)
+        })
+        controller.reset_view()
+        self.assertFalse(controller.snapshot().fibers_visible)
+
+    def test_motor_fascicles_converge_and_cross_in_the_lower_medulla(self) -> None:
+        for part, side in ((I.INTERNAL_CAPSULE_CORTICOSPINAL_L, 1), (I.INTERNAL_CAPSULE_CORTICOSPINAL_R, -1)):
+            mesh = next(m for m in self.meshes if m.part_id == part)
+            xyz = np.asarray([(v.x*side, v.y, v.z) for v in mesh.vertices])
+            crown = xyz[xyz[:, 1] > .5, 0]
+            capsule = xyz[np.abs(xyz[:, 1] - .06) < .04, 0]
+            self.assertGreater(np.ptp(crown), 3*np.ptp(capsule))
+            self.assertGreater(capsule.min(), 0)
+            self.assertLess(xyz[xyz[:, 1] < -.72, 0].mean(), 0)
 
     def test_middle_cerebral_artery_branches_share_the_trunk_selection(self) -> None:
         for side, part in ((1, I.MIDDLE_CEREBRAL_ARTERY_MCA_L), (-1, I.MIDDLE_CEREBRAL_ARTERY_MCA_R)):
@@ -118,7 +182,7 @@ class AnatomicalSceneTests(unittest.TestCase):
         medulla = [mesh for mesh in self.meshes if mesh.part_id == I.MEDULLA_OBLONGATA_PYRAMIDS]
         self.assertEqual(3, len(medulla))
         self.assertEqual({I.MEDULLA_OBLONGATA_PYRAMIDS.value}, {mesh.element_key for mesh in medulla})
-        self.assertLess(max(abs(v.x) for v in medulla[0].vertices if v.y < -0.78), 0.06)
+        self.assertLess(max(abs(v.x) for v in medulla[0].vertices if v.y < -0.727), 0.06)
 
     def test_fourth_ventricle_is_behind_the_pons_and_joins_the_aqueduct(self) -> None:
         pons = next(mesh for mesh in self.meshes if mesh.part_id == I.PONS_VAROLII)

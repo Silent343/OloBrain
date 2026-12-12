@@ -1,6 +1,6 @@
 # Scientific basis and validation scope
 
-OloBrain is an educational, procedural 3D atlas. Its 139 selectable entries are a project inventory that includes individual structures, paired structures, and groups across eight categories. For comparison, HCP-MMP1.0 defines 180 **cortical** areas per hemisphere from multimodal imaging. OloBrain's meshes are generated in model coordinates and have no registration to that atlas or to patient imaging. [Glasser et al., Nature (2016)](https://www.nature.com/articles/nature18933).
+OloBrain is an educational 3D atlas. Its 139 selectable entries are a project inventory that includes individual structures, paired structures, and groups across eight categories. For comparison, HCP-MMP1.0 defines 180 **cortical** areas per hemisphere from multimodal imaging. OloBrain uses the fsaverage template. The model is not registered to HCP-MMP1.0 or to individual patient imaging. [Glasser et al., Nature (2016)](https://www.nature.com/articles/nature18933).
 
 ## What the animation represents
 
@@ -15,14 +15,31 @@ OloBrain is an educational, procedural 3D atlas. Its 139 selectable entries are 
 
 The six-scene loop orders topics for teaching. Its timing, route particle speed, and relative sizes are visual choices. The axon inset illustrates propagation along a fiber. It does not model neurotransmitter release or the response of a receiving cell at a synapse. [Purves et al., Synaptic Transmission](https://www.ncbi.nlm.nih.gov/books/NBK11001/).
 
+## Template data and display coordinates
+
+The packaged arrays are modified derivatives of FreeSurfer fsaverage. The [MGH notice and license](../src/olobrain/infrastructure/data/FreeSurfer-LICENSE.txt) accompany the data. They are separate from the project code license.
+
+- [TemplateFlow fsaverage](https://github.com/templateflow/tpl-fsaverage) supplies the left and right 41k pial and white surfaces, sulcal depth and [Desikan–Killiany anatomical labels](https://pubmed.ncbi.nlm.nih.gov/16530430/). Each hemisphere has 40,962 input vertices. Surface RAS coordinates in millimeters map to model coordinates as `(-R, S, A) * 0.011 + (0, 0, 0.16)`. Directional depth maps estimate ambient shading. They carry no physiological meaning.
+- [MNE's fsaverage distribution](https://mne.tools/stable/generated/mne.datasets.fetch_fsaverage.html) supplies the segmentation and the inner skull boundary. The [FreeSurfer label table](https://surfer.nmr.mgh.harvard.edu/fswiki/FsTutorial/AnatomicalROI/FreeSurferColorLUT) identifies voxel groups. Smoothed voxel surfaces depict the lateral, third and fourth ventricles, choroid plexus, thalami, caudate nuclei, putamina, hippocampi, amygdalae, accumbens, callosal midline, cerebellar hemispheres and brainstem. A thin shell along the inner skull approximates the dural lining. The boundary element mesh does not identify individual skull bones, foramina or sutures.
+- Each catalog region groups or subdivides anatomical labels. The insula and transverse temporal gyri come from both hemispheres. The teaching overlays for language, eye fields, premotor and supplementary motor areas are approximate. Functional localization requires independent evidence. OloBrain also divides the stem and callosal surface by approximate planes and adds illustrative folia, small nuclei, cranial nerve segments, membranes and vessels. The color of ventricular fluid is a visual convention.
+- The fiber layer illustrates association, commissural and projection pathways with curved longitudinal fascicles. The displayed number of fibers, exact endpoints and thicknesses are design choices. The animation shares control points with the arcuate, corticospinal, callosal, fornix and temporal optic radiation examples. The markers are projected over the anatomy so they remain visible through tissue. Sources include [white matter dissection](https://pmc.ncbi.nlm.nih.gov/articles/PMC3196758/), [projection fibers](https://pmc.ncbi.nlm.nih.gov/articles/PMC8158568/), [language pathways](https://pubmed.ncbi.nlm.nih.gov/37051488/), [uncinate fasciculus](https://pmc.ncbi.nlm.nih.gov/articles/PMC3673595/), [callosal organization](https://pmc.ncbi.nlm.nih.gov/articles/PMC11259024/), [optic radiations](https://pmc.ncbi.nlm.nih.gov/articles/PMC8134093/) and [cranial nerve imaging](https://pmc.ncbi.nlm.nih.gov/articles/PMC6420596/).
+
+### Rebuilding the packaged data
+
+Normal use requires no download. To regenerate the arrays, place these local inputs in one directory and run `python tools/prepare_atlas.py INPUT_DIRECTORY` with NumPy installed.
+
+1. From `https://templateflow.s3.amazonaws.com/tpl-fsaverage/`, take `tpl-fsaverage_hemi-{L,R}_den-41k_` with each suffix `pial.surf.gii`, `white.surf.gii`, `sulc.shape.gii`, `atlas-Desikan2006_seg-aparc_dseg.label.gii`. Remove the initial `tpl-fsaverage_` from the local names.
+2. Use `fsaverage/mri/aseg.mgz` from the [MNE root archive](https://osf.io/download/3bxqt/) and `bem/inner_skull.surf` from the [BEM archive](https://osf.io/download/7ve8g/), retaining just their basenames. Input SHA-256 hashes are `b55ef817e5e5bd1a3d76d4a2305283eef16fbff199ead3d840dd4b0fa8205e48` and `42d40682b5bce1cb41ea551d819b1290a905667fa97dae75c07642ccb86460f9`, respectively.
+3. Keep the [FreeSurfer license](https://github.com/freesurfer/freesurfer/blob/dev/LICENSE.txt) and notice with the modified files. Run the smoke and regression tests in the README.
+
 ## Anatomy of the cutaway
 
 - The lateral window preserves a cortical rim around the opening and the opposite hemisphere as a backdrop. The opening is a display convention. Inside it, the lateral ventricular casts show the frontal and temporal horns, body, and an occipital branch from the atrium. The callosum arches above them, and individual tracts can be revealed from the catalog. [Gray’s Anatomy, lateral ventricles](https://elsevier-elibrary.com/contents/fullcontent/58750/epubcontent_v2/OEBPS/B978044306684950024X.htm), [Human fiber dissection of the central core](https://pubmed.ncbi.nlm.nih.gov/29271710/).
-- The posterior fossa uses flattened, folded cerebellar hemispheres and a brainstem with distinct midbrain, pontine bulge, and tapering medulla. The fold shapes and proportions are procedural approximations. [High-resolution imaging of human cerebellar folia](https://pmc.ncbi.nlm.nih.gov/articles/7431020/), [MRI morphometry of the brainstem](https://pubmed.ncbi.nlm.nih.gov/37441300/).
+- The posterior fossa uses flattened, folded cerebellar hemispheres and a brainstem with distinct midbrain, pontine bulge, and tapering medulla. The cerebellar surface relief is illustrative. [High-resolution imaging of human cerebellar folia](https://pmc.ncbi.nlm.nih.gov/articles/7431020/), [MRI morphometry of the brainstem](https://pubmed.ncbi.nlm.nih.gov/37441300/).
 - The middle cerebral artery meshes show an example of superior and inferior divisions with tapering branches. Dissections document several division patterns. [Cadaveric study of the proximal middle cerebral artery](https://pubmed.ncbi.nlm.nih.gov/6747682/).
 
 ## Validation
 
 - `python run.py --smoke-test` checks the catalog-to-mesh mapping. The regression tests cover selectable identities, layer visibility, placement, independent manipulation, vessel junctions, and animation state.
-- The atlas has no MRI-derived tractography, measured EEG, perfusion estimates, or patient-specific geometry. It is intended for education. Diagnosis and surgical planning require validated clinical data and tools.
+- The atlas has no diffusion MRI tractography, measured EEG, perfusion estimates, or patient-specific geometry. It is intended for education. Diagnosis and surgical planning require validated clinical data and tools.
 - This review covers the models and examples listed above. The full catalog's narrative descriptions and legacy clinical metric records still need item-by-item review with traceable references. The desktop inspector withholds the legacy metric cards pending that review.

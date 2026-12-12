@@ -123,6 +123,9 @@ class BrainController:
     def toggle_spatial_mode(self) -> None:
         self._brain.toggle_spatial_mode()
 
+    def toggle_fibers(self) -> None:
+        self._brain.toggle_fibers()
+
     def toggle_interior_view(self) -> None:
         self._brain.toggle_interior_view()
 

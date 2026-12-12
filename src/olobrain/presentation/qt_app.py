@@ -261,6 +261,8 @@ class QtDesktopApplication(QMainWindow):
             self._toggle_spatial_mode()
         elif key == Qt.Key.Key_I:
             self._toggle_interior()
+        elif key == Qt.Key.Key_T:
+            self._toggle_fibers()
         elif key == Qt.Key.Key_F:
             self._toggle_flow()
         elif key == Qt.Key.Key_Home:
@@ -434,6 +436,9 @@ class QtDesktopApplication(QMainWindow):
         self.realism_button = QPushButton("DEMOSTRACIÓN · R")
         self.spatial_button = QPushButton("ESPACIAL · S")
         self.interior_button = QPushButton("VISTA INTERNA · I")
+        self.fibers_button = QPushButton("FIBRAS · T")
+        self.fibers_button.setCheckable(True)
+        self.fibers_button.clicked.connect(self._toggle_fibers)
         self.interior_button.setCheckable(True)
         self.interior_button.clicked.connect(self._toggle_interior)
         reset_button = QPushButton("RECONSTRUIR")
@@ -449,6 +454,7 @@ class QtDesktopApplication(QMainWindow):
         for index, button in enumerate(
             (
                 self.interior_button,
+                self.fibers_button,
                 self.explosion_button,
                 self.realism_button,
                 self.spatial_button,
@@ -476,7 +482,7 @@ class QtDesktopApplication(QMainWindow):
         self.part_title = QLabel("ENCÉFALO HUMANO")
         self.part_title.setObjectName("partTitle")
         self.part_title.setWordWrap(True)
-        self.part_latin = QLabel("Encephalon · catálogo de OloBrain")
+        self.part_latin = QLabel("Encephalon · plantilla fsaverage")
         self.part_latin.setObjectName("latin")
         self.part_latin.setWordWrap(True)
         self.part_category = QLabel("MODELO DIDÁCTICO")
@@ -588,6 +594,7 @@ class QtDesktopApplication(QMainWindow):
             snapshot.realistic,
             snapshot.spatial_mode,
             snapshot.interior_view,
+            snapshot.fibers_visible,
             snapshot.explosion >= 0.45,
             tuple(sorted(system.value for system in snapshot.visible_systems)),
         )
@@ -712,6 +719,7 @@ class QtDesktopApplication(QMainWindow):
         self.realism_button.setChecked(snapshot.realistic)
         self.spatial_button.setChecked(snapshot.spatial_mode)
         self.interior_button.setChecked(snapshot.interior_view)
+        self.fibers_button.setChecked(snapshot.fibers_visible)
         self.mode_label.setText(
             "DEMOSTRACIÓN DIDÁCTICA"
             if snapshot.realistic
@@ -746,17 +754,17 @@ class QtDesktopApplication(QMainWindow):
         self._inspected_part = identifier
         if part is None:
             self.part_title.setText("ENCÉFALO HUMANO (139 PARTES)")
-            self.part_latin.setText("Encephalon · catálogo de OloBrain")
+            self.part_latin.setText("Encephalon · plantilla fsaverage")
             self.part_category.setText("MODELO DIDÁCTICO · USO EDUCATIVO")
             self.part_summary.setText(
                 "Selecciona cualquiera de las 139 estructuras con la mano o desde el panel izquierdo. "
                 "Presiona E (o gesto de Victoria) para el esparcimiento 3D completo de las 139 regiones, "
                 "I abre el corte lateral con ventrículos y núcleos. F muestra los vasos y vías. "
-                "Selecciona un tracto en el catálogo para verlo por separado."
+                "T muestra los haces de fibras. Elige un tracto para verlo por separado."
             )
             metrics = (
                 ("CATÁLOGO DEL MODELO", f"{len(self.controller.catalog)} partes", "Incluye estructuras y agrupaciones"),
-                ("ANIMACIONES", "Escenas ilustrativas", "Geometría y tiempos esquemáticos"),
+                ("ANIMACIONES", "Escenas ilustrativas", "Haces y tiempos esquemáticos"),
             )
             self.function_text.setText(
                 "Las redes del encéfalo participan en la percepción, el movimiento, el lenguaje, "
@@ -796,6 +804,10 @@ class QtDesktopApplication(QMainWindow):
             if state.explosion >= 0.45 or self.explosion_button.isChecked()
             else "ENCÉFALO ENSAMBLADO"
         )
+
+    def _toggle_fibers(self) -> None:
+        self.controller.toggle_fibers()
+        self._flash("HACES DE FIBRAS · ESQUEMA" if self.controller.snapshot().fibers_visible else "CORTE LATERAL")
 
     def _toggle_interior(self) -> None:
         self.controller.toggle_interior_view()
